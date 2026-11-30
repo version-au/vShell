@@ -15,7 +15,7 @@ using vShell.Ui;
 
 [assembly: VShellPlugin("vmediarr", "vMediarr",
     Description = "Your vMediarr server (movies, series and requests in one app): what's downloading, requests to approve, the week's episodes, what's new, and trending and upcoming titles to add - with posters, on a bar or widget. Its notifications here, and your vShell colours on its pages.",
-    Glyph = "", Group = "Servers & network", Author = "version", Adds = "notifications, palette commands, vShell's colours on vMediarr's pages", Types = "vMediarr")]
+    Glyph = "", Group = "Servers & network", Author = "version", Adds = "!media in the run box, notifications, palette commands, vShell's colours on vMediarr's pages", Types = "vMediarr")]
 
 namespace VMediarr
 {
@@ -31,6 +31,8 @@ namespace VMediarr
         public string Key { get { return _b.Get("Key", ""); } set { _b.Set("Key", string.IsNullOrEmpty(value) ? "" : Secret.Protect(value.Trim())); } }
         public bool SendColours { get { return _b.Get("SendColours", true); } set { _b.Set("SendColours", value); } }
         public bool Notifications { get { return _b.Get("Notifications", true); } set { _b.Set("Notifications", value); } }
+        /// <summary>The run box keyword (without the !; empty = none).</summary>
+        public string Bang { get { return (_b.Get("Bang", "media") ?? "").Trim().TrimStart('!').ToLowerInvariant(); } set { _b.Set("Bang", (value ?? "").Trim().TrimStart('!')); } }
 
         public bool Configured { get { return Url.Length > 0 && Key.Length > 0; } }
     }
@@ -82,6 +84,11 @@ namespace VMediarr
             host.AddNotifySource(Source);
             host.AddNotifications(BuildNotifications);
             host.AddCommands(Source, Commands);
+            host.AddBang(RunBox.Kind, RunBox.Parse, RunBox.Rows, delegate (BarSettings s)
+            {
+                VmSettings c = VmSettings.Of(s);
+                return c.Configured && c.Bang.Length > 0 ? "!" + c.Bang + " vMediarr" : null;
+            });
             Poll = new Poller(Source, PollOnce, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30));
         }
 
@@ -192,6 +199,15 @@ namespace VMediarr
         public static Task<string> RemoveAsync(VmDownload d, bool blocklist)
         {
             return Post("/api/v1/queue/" + d.Id + "/remove" + (blocklist ? "?blocklist=true" : ""), null);
+        }
+
+        /// <summary>TMDB's search through vMediarr (0.0.41), with where each title stands.</summary>
+        public static async Task<List<VmTitle>> SearchAsync(string q)
+        {
+            BarSettings s = _settings;
+            if (s == null || !VmSettings.Of(s).Configured) throw new InvalidOperationException("Set up vMediarr in Settings > Plugins first");
+            try { using (var r = Req(HttpMethod.Get, VmSettings.Of(s), "/api/v1/search?q=" + Uri.EscapeDataString(q))) return VmTitle.ParseList(await Send(r).ConfigureAwait(false)); }
+            catch (Exception ex) { throw new InvalidOperationException(Plain(ex)); }
         }
 
         public static async Task<List<VmSeason>> SeasonsAsync(int tmdbId)
@@ -357,6 +373,8 @@ namespace VMediarr
                      "In vMediarr: Options > Sign-in > Apps > Make a key (it starts vm_). Kept encrypted for your Windows user.");
             p.Check("Send vShell's colours to vMediarr", delegate { return c.SendColours; }, delegate (bool v) { c.SendColours = v; if (v) { _themeSent = null; SendTheme(true); } });
             p.Note("vMediarr's pages then look like your vShell theme, and follow it when you change it (vMediarr: Options > Look).");
+            p.Text("Run box keyword (without the !)", delegate { return c.Bang; }, delegate (string v) { c.Bang = v; },
+                   "!" + (c.Bang.Length > 0 ? c.Bang : "media") + " in a run box: what's downloading and the requests to approve. !" + (c.Bang.Length > 0 ? c.Bang : "media") + " title searches TMDB - add a movie or a series' seasons from the results. Empty = no keyword.");
             p.Test(delegate { }, TestAsync);
         }
 

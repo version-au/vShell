@@ -7,7 +7,7 @@ using vShell.Ui;
 
 [assembly: VShellPlugin("vtrace", "vTrace",
     Description = "vTrace's changes, outages and Uptime monitors: a bar module (an outage, how many changes today, or all up) and a widget with the latest changes or your monitors - from your vTrace server, and this PC's own changes sent to it.",
-    Glyph = "", Group = "Servers & network", Author = "version", Adds = "notifications", Types = "VTraceBar,VTraceList")]
+    Glyph = "", Group = "Servers & network", Author = "version", Adds = "!trace in the run box, notifications", Types = "VTraceBar,VTraceList")]
 
 namespace VShellVTrace
 {
@@ -42,6 +42,11 @@ namespace VShellVTrace
             host.AddIntegration("vTrace", SettingsSection);
             host.SetUpWhen(delegate (BarSettings s) { return VtSettings.Of(s).Configured; });
             host.AddNotifications(BuildNotifications);
+            host.AddBang(RunBox.Kind, RunBox.Parse, RunBox.Rows, delegate (BarSettings s)
+            {
+                VtSettings c = VtSettings.Of(s);
+                return c.Configured && c.Bang.Length > 0 ? "!" + c.Bang + " vTrace" : null;
+            });
             TraceServer.Start(host);
             host.OnSettings(delegate (BarSettings s) { TraceServer.OnSettings(s); });
             TraceServer.OnSettings(host.Manager.Settings);
@@ -63,6 +68,8 @@ namespace VShellVTrace
             p.Check("Send this PC's changes to vTrace", delegate { return c.SendPc; }, delegate (bool v) { c.SendPc = v; if (v) _ = TraceServer.SendPcAsync(true); });
             p.Note("Windows updates, programs installed or removed, drivers, starts and shut-downs - read from this PC's Windows logs every 15 minutes (the first time, the last 30 days), so they're in vTrace's timeline with everything else. Nothing else leaves this PC." + (TraceServer.PcStatus.Length > 0 ? "\n" + TraceServer.PcStatus : ""));
             p.Check("Send vShell's colours to vTrace", delegate { return c.SendColours; }, delegate (bool v) { c.SendColours = v; if (v) TraceServer.ThemeChanged(); });
+            p.Text("Run box keyword (without the !)", delegate { return c.Bang; }, delegate (string v) { c.Bang = v; },
+                   "!" + (c.Bang.Length > 0 ? c.Bang : "trace") + " in a run box: outages still going and monitors that are down. !" + (c.Bang.Length > 0 ? c.Bang : "trace") + " name searches the week's changes and your monitors. Empty = no keyword.");
             p.Test(delegate { }, TraceServer.TestAsync);
             p.Note("No vTrace server yet? Install it in a Proxmox node's shell: bash -c \"$(curl -fsSL https://vsuite.vrsion.com/vtrace/lxc.sh)\"");
         }

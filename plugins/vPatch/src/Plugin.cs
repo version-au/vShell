@@ -10,7 +10,7 @@ using vShell.Ui;
 
 [assembly: VShellPlugin("vpatch", "vPatch",
     Description = "Your vPatch server's Linux hosts: what's waiting to be updated (and what's security) on a bar or widget, check them from here, vPatch's notifications here - and your vShell colours on vPatch's pages.",
-    Glyph = "", Group = "Servers & network", Author = "version", Adds = "notifications, palette commands", Types = "vPatch")]
+    Glyph = "", Group = "Servers & network", Author = "version", Adds = "!patch in the run box, notifications, palette commands", Types = "vPatch")]
 
 namespace VPatch
 {
@@ -26,6 +26,8 @@ namespace VPatch
         public string Key { get { return _b.Get("Key", ""); } set { _b.Set("Key", string.IsNullOrEmpty(value) ? "" : Secret.Protect(value.Trim())); } }
         public bool SendColours { get { return _b.Get("SendColours", true); } set { _b.Set("SendColours", value); } }
         public bool Notifications { get { return _b.Get("Notifications", true); } set { _b.Set("Notifications", value); } }
+        /// <summary>The run box keyword (without the !; empty = none).</summary>
+        public string Bang { get { return (_b.Get("Bang", "patch") ?? "").Trim().TrimStart('!').ToLowerInvariant(); } set { _b.Set("Bang", (value ?? "").Trim().TrimStart('!')); } }
 
         public bool Configured { get { return Url.Length > 0 && Key.Length > 0; } }
     }
@@ -48,10 +50,13 @@ namespace VPatch
         static DateTime _themeTried = DateTime.MinValue;
 
         public static BarSettings Settings { get { return _settings; } }
+        static BarManager _mgr;          // for vTerm (a shell from the run box)
+        public static BarManager Manager { get { return _mgr; } }
 
         public void Load(PluginHost host)
         {
-            _ui = Application.Current != null ? Application.Current.Dispatcher : Dispatcher.CurrentDispatcher;
+            _mgr = host.Manager;
+            _ui =Application.Current != null ? Application.Current.Dispatcher : Dispatcher.CurrentDispatcher;
             Latest = new VpSnapshot();
             host.AddModule(new PluginModule
             {
@@ -75,6 +80,11 @@ namespace VPatch
             host.AddNotifySource(Source);
             host.AddNotifications(BuildNotifications);
 
+            host.AddBang(RunBox.Kind, RunBox.Parse, RunBox.Rows, delegate (BarSettings s)
+            {
+                VpSettings c = VpSettings.Of(s);
+                return c.Configured && c.Bang.Length > 0 ? "!" + c.Bang + " vPatch" : null;
+            });
             host.AddCommands(Source, Commands);
             host.OnPaletteOpening(delegate (BarSettings s) { if (Poll != null && DateTime.UtcNow - Poll.LastPoll > TimeSpan.FromSeconds(20)) Poll.PollNow(); });
 
@@ -254,12 +264,14 @@ namespace VPatch
         {
             VpSettings c = VpSettings.Of(p.Settings);
             p.Header("vPatch");
-            p.Note("vPatch keeps your Linux hosts up to date, from your homelab. vShell shows what's waiting on each host and can ask vPatch to check them; upgrading happens on vPatch's own pages, with its dry run.");
+            p.Note("vPatch keeps your Linux hosts up to date, from your homelab. vShell shows what's waiting on each host and can ask vPatch to check or upgrade them - always with vPatch's dry run first.");
             p.Text("Address", delegate { return c.Url; }, delegate (string v) { c.Url = v; }, "e.g. http://192.168.2.30:8470 - the address you open vPatch at");
             p.Secret("App key", "app key", delegate { return c.Key; }, delegate (string v) { c.Key = v; },
                      "In vPatch: Options > Sign-in > Apps > Make a key (it starts vp_). Kept encrypted for your Windows user.");
             p.Check("Send vShell's colours to vPatch", delegate { return c.SendColours; }, delegate (bool v) { c.SendColours = v; if (v) { _themeSent = null; SendTheme(true); } });
             p.Note("vPatch's pages then look like your vShell theme, and follow it when you change it (vPatch: Options > Look).");
+            p.Text("Run box keyword (without the !)", delegate { return c.Bang; }, delegate (string v) { c.Bang = v; },
+                   "!" + (c.Bang.Length > 0 ? c.Bang : "patch") + " in a run box: the hosts with updates - Enter on one to upgrade it, check it or open a shell. !" + (c.Bang.Length > 0 ? c.Bang : "patch") + " name finds a host. Empty = no keyword.");
             p.Test(delegate { }, TestAsync);
         }
 

@@ -11,6 +11,15 @@ Build with build.cmd, run dist\vShell.exe. Your existing settings are migrated: 
 7. **Temperatures** - CPU/Memory/GPU module -> "Show temperature". NVIDIA GPU works without HWiNFO; CPU/RAM need HWiNFO (see README "HWiNFO and temperatures").
 8. **HWiNFO sensor module** - add "HWiNFO sensor", pick a reading, try Style = Line with a range (e.g. 30 to 95 for a temperature).
 
+## 0.38.259 - run box keywords for the server apps (vMediarr 1.3.0, vPatch 1.3.0, vProxy 1.3.0, vTrace 2.3.0)
+The same shape as vDeploy's !deploy. Each keyword is in its Settings > Plugins card ("Run box keyword (without the !)"); empty turns it off. The run box's list of keywords shows each one.
+1. **!media** (vMediarr): the requests waiting (amber) and downloads (failed ones red, first). Enter on a request: Approve / Decline (Enter, then "Press Enter again: decline …", Enter) / Open Requests / Back to the list. Enter on a download: Open in vMediarr / Remove from the queue / Remove, blocklist it and look for another (both ask with a second Enter) / Copy the release name. After one: "Approved Dune ✓" in the status line and the row is gone.
+2. **!media dune** then Enter (needs vMediarr 0.0.41): posters with where each stands. Add on a movie: "Added ✓ - vMediarr is looking for it". Add… on a series: seasons to tick (the ones you have greyed), Add.
+3. **!patch** (vPatch): hosts with updates / not answering / restarts (security amber, problems red), then Check every host, Upgrade every host with updates (asks with a second Enter), Open vPatch. Enter on a host: Upgrade (asks), Check, Open in vPatch, Open a shell (vTerm), Back. **!patch pve**: hosts named like it.
+4. **!proxy** (vProxy): hosts not answering, certificates ending within 14 days / test / not got, Check every app now, Open vProxy. **!proxy cloud**: hosts like it - Enter opens the site straight away; "Actions for … " gives its page in vProxy and Copy the address.
+5. **!trace** (vTrace): outages still going (red, "down since 2:14 PM · with 3 more on pve"), Uptime monitors not up, Look for changes now, Open vTrace. **!trace pve**: matching monitors, then the week's changes like it (newest first) - Enter opens it in vTrace.
+6. Each list refreshes every 3 seconds while it shows; a server that can't be reached says why in the status line.
+
 ## 0.38.258 - vMediarr plugin 1.2.0: Seerr, Radarr and Sonarr's views in one, with posters
 Needs vMediarr 0.0.39 (posters, requests, recently added, trending / upcoming, the buttons). An older vMediarr still shows Downloads and Coming up (no posters) and says "This shows here with vMediarr 0.0.39 or newer" on the rest.
 1. A vMediarr module on a bar: the dot / ↓ / asked / ⚠ as before. Click it: tabs Downloads, Requests, Coming up, Recently added, Trending, Upcoming (counts on Downloads and Requests); the popup opens on the module's "Popup opens on" each time.

@@ -3,6 +3,10 @@
 Each version's section is copied into `dist\release-notes.md` by `build.cmd` - paste that into the GitHub release.
 Newest first. The heading must start with `## ` and the version number exactly as in `vShell.csproj`.
 
+## 0.38.259
+
+- Run box keywords for vMediarr (!media - requests, downloads, and search to add a movie or series), vPatch (!patch), vProxy (!proxy) and vTrace (!trace), like vDeploy's !deploy.
+
 ## 0.38.258 · release
 
 - vMediarr plugin: Seerr, Radarr and Sonarr's views in one module with posters - downloads, requests to approve, coming up, recently added, and trending and upcoming titles to add (needs vMediarr 0.0.39).

@@ -31,6 +31,8 @@ namespace VShellVTrace
         public bool SendColours { get { return _b.Get("SendColours", true); } set { _b.Set("SendColours", value); } }
         public bool Notifications { get { return _b.Get("Notifications", true); } set { _b.Set("Notifications", value); } }
         /// <summary>Send this PC's own changes (Windows' logs) to the server.</summary>
+        /// <summary>The run box keyword (without the !; empty = none).</summary>
+        public string Bang { get { return (_b.Get("Bang", "trace") ?? "").Trim().TrimStart('!').ToLowerInvariant(); } set { _b.Set("Bang", (value ?? "").Trim().TrimStart('!')); } }
         public bool SendPc { get { return _b.Get("SendPc", true); } set { _b.Set("SendPc", value); } }
         /// <summary>The newest PC change sent (UTC, round-trip text) - the next send starts from a little before it.</summary>
         public string PcSentUtc { get { return _b.Get("PcSentUtc", ""); } set { _b.Set("PcSentUtc", value ?? ""); } }

@@ -10,7 +10,7 @@ using vShell.Ui;
 
 [assembly: VShellPlugin("vproxy", "vProxy",
     Description = "Your vProxy's hosts: whether each app answers, the certificates, and a host that lost its vDeploy service - on a bar or widget, vProxy's notifications here, open any host from the palette - and your vShell colours on vProxy's pages.",
-    Glyph = "", Group = "Servers & network", Author = "version", Adds = "notifications, palette commands", Types = "vProxy")]
+    Glyph = "", Group = "Servers & network", Author = "version", Adds = "!proxy in the run box, notifications, palette commands", Types = "vProxy")]
 
 namespace VProxy
 {
@@ -26,6 +26,8 @@ namespace VProxy
         public string Key { get { return _b.Get("Key", ""); } set { _b.Set("Key", string.IsNullOrEmpty(value) ? "" : Secret.Protect(value.Trim())); } }
         public bool SendColours { get { return _b.Get("SendColours", true); } set { _b.Set("SendColours", value); } }
         public bool Notifications { get { return _b.Get("Notifications", true); } set { _b.Set("Notifications", value); } }
+        /// <summary>The run box keyword (without the !; empty = none).</summary>
+        public string Bang { get { return (_b.Get("Bang", "proxy") ?? "").Trim().TrimStart('!').ToLowerInvariant(); } set { _b.Set("Bang", (value ?? "").Trim().TrimStart('!')); } }
 
         public bool Configured { get { return Url.Length > 0 && Key.Length > 0; } }
     }
@@ -71,6 +73,11 @@ namespace VProxy
             host.AddNotifySource(Source);
             host.AddNotifications(BuildNotifications);
 
+            host.AddBang(RunBox.Kind, RunBox.Parse, RunBox.Rows, delegate (BarSettings s)
+            {
+                VxSettings c = VxSettings.Of(s);
+                return c.Configured && c.Bang.Length > 0 ? "!" + c.Bang + " vProxy" : null;
+            });
             host.AddCommands(Source, Commands);
             host.OnPaletteOpening(delegate (BarSettings s) { if (Poll != null && DateTime.UtcNow - Poll.LastPoll > TimeSpan.FromSeconds(20)) Poll.PollNow(); });
 
@@ -236,6 +243,8 @@ namespace VProxy
                      "In vProxy: Options > Sign-in > Apps > Make a key (it starts vx_). Kept encrypted for your Windows user.");
             p.Check("Send vShell's colours to vProxy", delegate { return c.SendColours; }, delegate (bool v) { c.SendColours = v; if (v) { _themeSent = null; SendTheme(true); } });
             p.Note("vProxy's pages then look like your vShell theme, and follow it when you change it (vProxy: Options > Look).");
+            p.Text("Run box keyword (without the !)", delegate { return c.Bang; }, delegate (string v) { c.Bang = v; },
+                   "!" + (c.Bang.Length > 0 ? c.Bang : "proxy") + " in a run box: hosts not answering and certificates wanting a look. !" + (c.Bang.Length > 0 ? c.Bang : "proxy") + " name opens that host's site. Empty = no keyword.");
             p.Test(delegate { }, TestAsync);
         }
 
