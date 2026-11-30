@@ -3,6 +3,10 @@
 Each version's section is copied into `dist\release-notes.md` by `build.cmd` - paste that into the GitHub release.
 Newest first. The heading must start with `## ` and the version number exactly as in `vShell.csproj`.
 
+## 0.38.257
+
+- A vEncode plugin, like the Tdarr one: the files encoding, what's waiting, the GPUs, what finished and the space saved on a bar or widget; pause or go on, stop or skip a file, try a failed one again, put an original back; vEncode's notifications, !ve in the run box, and your colours on vEncode's pages.
+
 ## 0.38.256 · release
 
 - Open shell (Proxmox, vDeploy, Komodo and the others) opens in a vTerm window when no bar has a Terminal module, instead of dropping out of a bar.

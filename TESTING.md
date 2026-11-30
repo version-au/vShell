@@ -11,6 +11,34 @@ Build with build.cmd, run dist\vShell.exe. Your existing settings are migrated: 
 7. **Temperatures** - CPU/Memory/GPU module -> "Show temperature". NVIDIA GPU works without HWiNFO; CPU/RAM need HWiNFO (see README "HWiNFO and temperatures").
 8. **HWiNFO sensor module** - add "HWiNFO sensor", pick a reading, try Style = Line with a range (e.g. 30 to 95 for a temperature).
 
+## 0.38.257 - the vEncode plugin (1.0.0)
+Needs vEncode 0.1.8 (its API for the plugin). A test vEncode in demo mode works: VENCODE_DEMO=1, a fresh VENCODE_DATA_DIR, port 8447,
+and a ve_ key made in its Options > Sign-in > Keys for apps.
+1. Settings > Plugins: add vEncode. Address `http://<vEncode>:8440`, App key (ve_…), Test: "Connected - vEncode 0.1.8, Intel Arc A380
+   and NVIDIA GeForce RTX 3060. 1 encoding · 14 waiting · …". A wrong key: "vEncode didn't take the key - make one in …". vShell's
+   colours show on vEncode's pages (Options > Look there: vShell's colours on).
+2. Add a vEncode module to a bar: vEncode's screen-with-chevrons icon (accent colours while encoding, dim when idle, amber when paused)
+   with a badge for the files encoding and "14 waiting". Hover: each file with its % and time left, "Giving way to Jellyfin (Anne)" in
+   the demo. Module settings: badge off = "1 encoding" as text; Hide while nothing is encoding hides it when idle.
+3. Click it: the popup - "vEncode   1 encoding · 14 waiting", the pause button and the vEncode button. ENCODING: title, step / GPU (with
+   two GPUs) / fps / speed / "38 GB → ~15 GB", a progress line, "15% · 12 min" (12-hour times in tooltips). GPUS: a dot (green idle,
+   accent busy, red not encoding), "1 of 2 encoding", "VAAPI · H.264, HEVC, AV1 · 2 files at once"; a click opens Options > Encoder.
+   FINISHED: the newest files ("Today 6:51 PM · 38 GB → 15 GB", "13.3 GB saved" in green, kept amber, failed red with a retry
+   button), History button. TOTALS: waiting, done, couldn't, saved, this week (tooltips per library).
+4. Pause: "pausing…", then the bar's icon goes amber with "paused" and the popup says the queue is paused; press it again (go on).
+5. Right-click a file encoding: Stop… asks, then it goes back to waiting; Skip it… leaves it alone (vEncode's library page: held). A
+   file paused for Jellyfin shows "paused for Jellyfin" and its menu has Run it anyway.
+6. Right-click a finished file: Put the original back… asks, then it reads "original put back"; on a failed one Try it again puts it
+   first in the queue (the retry button does the same).
+7. As a widget: the same view without the popup; the module's settings pick the parts (Files encoding now, GPUs, Finished lately,
+   Totals, How many files, the vEncode button).
+8. `!ve` in a run box: the files encoding (Enter opens vEncode's queue) and "Pause vEncode" / "Let vEncode go on" (Enter does it, "Paused ✓").
+   The palette: Open vEncode, Pause vEncode / Let vEncode go on, Stop encoding <file> (asks).
+9. Settings > Notifications > vEncode notifications: vEncode's own (chosen in vEncode's Options > Notifications: vShell or Both) arrive
+   within 30 s; a failed file shows as its kind, the GPU as Alert. "Finished everything" and the daily summary (after 9 AM) are vShell's.
+10. Stop vEncode: the bar shows "vEncode n/a" only before the first look; afterwards the last look stays with "Last update failed: …".
+11. An older vEncode (0.1.7): the list shows (no FINISHED), the GPU from its one gpu field; Stop / Skip are greyed with "Needs vEncode 0.1.8 or newer".
+
 ## 0.38.256 - Open shell without a Terminal module opens a window
 1. Take every Terminal module off your bars. Right-click a Proxmox guest > Open shell (or a vDeploy container / host): vTerm opens
    its own window with the SSH tab - nothing slides out of a bar.
