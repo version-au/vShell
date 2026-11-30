@@ -1,13 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The vMediarr plugin: vShell's colours sent to your vMediarr server's pages (as vDeploy / vPatch), and palette commands to open its
-       pages. Made only with the plugin API; it keeps its own version. -->
+  <!-- The vMediarr plugin: its module (downloads, requests, coming up, recently added, trending / upcoming to add - with posters),
+       notifications, vShell's colours on its pages, palette commands. Made only with the plugin API; it keeps its own version. -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <AssemblyName>vShell.vMediarr</AssemblyName>
     <RootNamespace>VMediarr</RootNamespace>
     <EnableDynamicLoading>true</EnableDynamicLoading>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <DebugType>none</DebugType>

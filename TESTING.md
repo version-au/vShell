@@ -11,6 +11,20 @@ Build with build.cmd, run dist\vShell.exe. Your existing settings are migrated: 
 7. **Temperatures** - CPU/Memory/GPU module -> "Show temperature". NVIDIA GPU works without HWiNFO; CPU/RAM need HWiNFO (see README "HWiNFO and temperatures").
 8. **HWiNFO sensor module** - add "HWiNFO sensor", pick a reading, try Style = Line with a range (e.g. 30 to 95 for a temperature).
 
+## 0.38.258 - vMediarr plugin 1.2.0: Seerr, Radarr and Sonarr's views in one, with posters
+Needs vMediarr 0.0.39 (posters, requests, recently added, trending / upcoming, the buttons). An older vMediarr still shows Downloads and Coming up (no posters) and says "This shows here with vMediarr 0.0.39 or newer" on the rest.
+1. A vMediarr module on a bar: the dot / ↓ / asked / ⚠ as before. Click it: tabs Downloads, Requests, Coming up, Recently added, Trending, Upcoming (counts on Downloads and Requests); the popup opens on the module's "Popup opens on" each time.
+2. Downloads: posters, title, episode codes · quality · size, a thin progress bar, % · time left on the right (Queued / Paused / Stalled / Importing / Failed). Right-click > Remove from the queue… asks, then it leaves vMediarr's Activity and the client; Remove, blocklist… does the same and vMediarr looks for another.
+3. Requests: each waiting one with poster, Movie or "Seasons 1, 2" · who · how long ago. ✓ approves (shows "Approved ✓", then the row goes); ✗ asks, then declines. Nothing waiting: "Nothing is waiting for approval."
+4. Coming up: the series' posters, S01E02 · episode name, today / tomorrow / Fri and the 12-hour time (24-hour with that setting); "Here" once downloaded.
+5. Recently added: a grid of posters (movies and series with a new episode, "S01E03 · 2 h ago"); ‹ › page through when there are more than How many.
+6. Trending: posters with Add; titles already in vMediarr have a corner dot and say Here (green) / In vMediarr (blue) / Waiting for approval (amber). Add on a movie: "adding…", "Added ✓", and it's in vMediarr's Movies, searched for. Add on a series: a menu - All seasons, Only the latest, each season; pick one and only it is monitored in vMediarr.
+7. Upcoming: Movies / Series switch; Movies are soonest first with "12 Dec" under them, none in the past.
+8. Right-click a poster: Add (or Add more seasons… for a series in vMediarr), Open in vMediarr, Open on TMDB, Copy the title.
+9. Add with vMediarr's Options › Requests folders not set: a message says to set them, the button comes back.
+10. Settings for the module: tick / untick tabs (one left = no tab strip), Opens on, Upcoming starts with, How many, Posters off (rows with a coloured dot instead), Rows of posters, the "vMediarr" button. An older vMediarr module (1.1.0) without "The week's episodes" ticked comes up without the Coming up tab.
+11. A widget: same views; switching tabs doesn't resize it; clicks never start a widget drag.
+
 ## 0.38.257 - the vEncode plugin (1.0.0)
 Needs vEncode 0.1.8 (its API for the plugin). A test vEncode in demo mode works: VENCODE_DEMO=1, a fresh VENCODE_DATA_DIR, port 8447,
 and a ve_ key made in its Options > Sign-in > Keys for apps.

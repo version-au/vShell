@@ -14,7 +14,7 @@ using vShell.Core;
 using vShell.Ui;
 
 [assembly: VShellPlugin("vmediarr", "vMediarr",
-    Description = "Your vMediarr server (movies, series and requests in one app): what's downloading, requests waiting for you and the week's episodes on a bar or widget, its notifications here, and your vShell colours on its pages.",
+    Description = "Your vMediarr server (movies, series and requests in one app): what's downloading, requests to approve, the week's episodes, what's new, and trending and upcoming titles to add - with posters, on a bar or widget. Its notifications here, and your vShell colours on its pages.",
     Glyph = "", Group = "Servers & network", Author = "version", Adds = "notifications, palette commands, vShell's colours on vMediarr's pages", Types = "vMediarr")]
 
 namespace VMediarr
@@ -64,8 +64,8 @@ namespace VMediarr
             host.AddModule(new PluginModule
             {
                 Type = "vMediarr", Display = "vMediarr", ShortName = "vMediarr", Glyph = Glyph, Group = "Info",
-                Blurb = "Movies and series from vMediarr: what's downloading, requests waiting for you, and the week's episodes.",
-                OnBar = true, InWidget = true, HasPopup = true, WidgetSize = new Size(320, 0),
+                Blurb = "Movies and series from vMediarr, with posters: downloads, requests to approve, the week's episodes, what's new, and trending and upcoming titles to add.",
+                OnBar = true, InWidget = true, HasPopup = true, WidgetSize = new Size(380, 0),
                 Needs = delegate (BarSettings s) { return VmSettings.Of(s).Configured ? null : "Set up vMediarr in Settings > Plugins > vMediarr"; },
                 Create = delegate (BarManager mgr, IModuleHost h, ModuleConfig cfg) { return new MediaModule(mgr, h, cfg); },
                 Settings = MediaModule.BuildSettings,
@@ -90,6 +90,7 @@ namespace VMediarr
             if (Poll != null) { Poll.Stop(); Poll.Dispose(); Poll = null; }
             Latest = new VmSnapshot();
             _themeSent = null;
+            lock (Discover) Discover.Clear();
         }
 
         static void OnSettings(BarSettings s)
@@ -152,6 +153,93 @@ namespace VMediarr
             _lastManual = DateTime.UtcNow;
             Poll.PollNow();
         }
+
+        // ---------- doing things (the module's buttons; vMediarr 0.0.39) ----------
+
+        /// <summary>A POST to vMediarr: null when it worked, else why not. Looks again straight after.</summary>
+        static async Task<string> Post(string path, string json)
+        {
+            BarSettings s = _settings;
+            if (s == null || !VmSettings.Of(s).Configured) return "Set up vMediarr in Settings > Plugins first";
+            try
+            {
+                using (var r = Req(HttpMethod.Post, VmSettings.Of(s), path))
+                {
+                    if (json != null) r.Content = new StringContent(json, Encoding.UTF8, "application/json");
+                    await Send(r).ConfigureAwait(false);
+                }
+                return null;
+            }
+            catch (Exception ex) { return Plain(ex); }
+            finally { if (Poll != null) Poll.PollNow(); }
+        }
+
+        /// <summary>Add a movie, or a series' seasons (null = every season) - approved straight away (the key is vMediarr's admin).</summary>
+        public static async Task<string> AddAsync(VmTitle t, List<int> seasons)
+        {
+            string err = await Post("/api/v1/add", JsonSerializer.Serialize(new { kind = t.IsSeries ? "tv" : "movie", tmdbId = t.TmdbId, seasons = seasons })).ConfigureAwait(false);
+            ForgetDiscover();
+            return err;
+        }
+
+        public static async Task<string> DecideAsync(VmRequest q, bool approve)
+        {
+            string err = await Post("/api/v1/requests/" + q.Id + "/" + (approve ? "approve" : "decline"), null).ConfigureAwait(false);
+            ForgetDiscover();
+            return err;
+        }
+
+        public static Task<string> RemoveAsync(VmDownload d, bool blocklist)
+        {
+            return Post("/api/v1/queue/" + d.Id + "/remove" + (blocklist ? "?blocklist=true" : ""), null);
+        }
+
+        public static async Task<List<VmSeason>> SeasonsAsync(int tmdbId)
+        {
+            BarSettings s = _settings;
+            if (s == null || !VmSettings.Of(s).Configured) throw new InvalidOperationException("Set up vMediarr in Settings > Plugins first");
+            try { using (var r = Req(HttpMethod.Get, VmSettings.Of(s), "/api/v1/seasons/" + tmdbId)) return VmSeason.ParseList(await Send(r).ConfigureAwait(false)); }
+            catch (Exception ex) { throw new InvalidOperationException(Plain(ex)); }
+        }
+
+        // ---------- Trending / Upcoming: TMDB's lists through vMediarr, on demand, kept 10 minutes ----------
+
+        sealed class Found { public DateTime At; public List<VmTitle> Items; public string Error; public bool Busy; }
+        static readonly Dictionary<string, Found> Discover = new Dictionary<string, Found>();
+
+        /// <summary>list = "trending", "movies" (coming to cinemas) or "series" (on the air): the kept list, null while it loads the first
+        /// time (error says why it couldn't); done runs (on a pool thread) when a look finishes.</summary>
+        public static List<VmTitle> DiscoverList(string list, out string error, Action done)
+        {
+            lock (Discover)
+            {
+                Found f;
+                Discover.TryGetValue(list, out f);
+                bool stale = f == null || (DateTime.UtcNow - f.At).TotalMinutes > (f.Error != null ? 0.5 : 10);
+                BarSettings s = _settings;
+                if (stale && (f == null || !f.Busy) && s != null && VmSettings.Of(s).Configured)
+                {
+                    if (f == null) { f = new Found(); Discover[list] = f; }
+                    f.Busy = true;
+                    Found ff = f;
+                    VmSettings c = VmSettings.Of(s);
+                    Task.Run(async delegate
+                    {
+                        List<VmTitle> items = null;
+                        string err = null;
+                        try { using (var r = Req(HttpMethod.Get, c, "/api/v1/discover?list=" + list)) items = VmTitle.ParseList(await Send(r).ConfigureAwait(false)); }
+                        catch (Exception ex) { err = Plain(ex); }
+                        lock (Discover) { ff.Busy = false; ff.At = DateTime.UtcNow; ff.Error = err; if (items != null) ff.Items = items; }
+                        if (done != null) try { done(); } catch { }
+                    });
+                }
+                error = f != null ? f.Error : null;
+                return f != null ? f.Items : null;
+            }
+        }
+
+        /// <summary>Look at the lists again next time (something was added - their Here / Waiting marks change).</summary>
+        public static void ForgetDiscover() { lock (Discover) foreach (Found f in Discover.Values) f.At = DateTime.MinValue; }
 
         static void Tell(VmEvent e)
         {
@@ -234,7 +322,14 @@ namespace VMediarr
                 string body = await res.Content.ReadAsStringAsync().ConfigureAwait(false);
                 if ((int)res.StatusCode == 401) throw new InvalidOperationException("vMediarr didn't take the key - make one in vMediarr's Options > Sign-in > Apps (it starts vm_)");
                 if ((int)res.StatusCode == 302 || body.Contains("<html", StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("That address answered with a page, not vMediarr's API - is it vMediarr (port 8490)?");
-                if (!res.IsSuccessStatusCode) throw new InvalidOperationException("vMediarr answered " + (int)res.StatusCode);
+                if ((int)res.StatusCode == 404 && !body.Contains("\"message\"")) throw new InvalidOperationException("vMediarr doesn't know that yet - update it to 0.0.39 or newer");
+                if (!res.IsSuccessStatusCode)
+                {
+                    // vMediarr says why ({ "message": "…" })
+                    string why = null;
+                    try { using (var d = JsonDocument.Parse(body)) if (d.RootElement.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String) why = m.GetString(); } catch { }
+                    throw new InvalidOperationException(why ?? "vMediarr answered " + (int)res.StatusCode);
+                }
                 return body;
             }
         }
