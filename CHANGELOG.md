@@ -3,6 +3,10 @@
 Each version's section is copied into `dist\release-notes.md` by `build.cmd` - paste that into the GitHub release.
 Newest first. The heading must start with `## ` and the version number exactly as in `vShell.csproj`.
 
+## 0.38.260
+
+- A vDash plugin: your vShell colours on vDash's pages, kept in step when you change them.
+
 ## 0.38.259 · release
 
 - Run box keywords for vMediarr (!media - requests, downloads, and search to add a movie or series), vPatch (!patch), vProxy (!proxy) and vTrace (!trace), like vDeploy's !deploy.

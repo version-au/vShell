@@ -11,6 +11,13 @@ Build with build.cmd, run dist\vShell.exe. Your existing settings are migrated: 
 7. **Temperatures** - CPU/Memory/GPU module -> "Show temperature". NVIDIA GPU works without HWiNFO; CPU/RAM need HWiNFO (see README "HWiNFO and temperatures").
 8. **HWiNFO sensor module** - add "HWiNFO sensor", pick a reading, try Style = Line with a range (e.g. 30 to 95 for a temperature).
 
+## 0.38.260 - the vDash plugin (1.0.0)
+1. Settings › Plugins › add vDash. Its card: vDash's address (port 8430, e.g. http://192.168.2.80:8430) and an app key (vDash: Options › Sign-in › Apps › Make a key, vh_…) › Test: "vDash 0.4.0 - your colours are on their way". Within a moment vDash's pages (reload) take your vShell theme.
+2. Change vShell's colours (Settings › Themes): vDash follows within a few seconds (reload its page). Untick Send vShell's colours to vDash: changes stop going.
+3. A wrong key: Test says "vDash didn't take the key …". vShell's own address by mistake (a page, not the API): "That address answered with a page …".
+4. vDash off when vShell starts: once it's back, the colours go within a minute (vshell.log has "vDash: couldn't send the colours" lines until then).
+5. The palette: "Open vDash" opens it in the browser.
+
 ## 0.38.259 - run box keywords for the server apps (vMediarr 1.3.0, vPatch 1.3.0, vProxy 1.3.0, vTrace 2.3.0)
 The same shape as vDeploy's !deploy. Each keyword is in its Settings > Plugins card ("Run box keyword (without the !)"); empty turns it off. The run box's list of keywords shows each one.
 1. **!media** (vMediarr): the requests waiting (amber) and downloads (failed ones red, first). Enter on a request: Approve / Decline (Enter, then "Press Enter again: decline …", Enter) / Open Requests / Back to the list. Enter on a download: Open in vMediarr / Remove from the queue / Remove, blocklist it and look for another (both ask with a second Enter) / Copy the release name. After one: "Approved Dune ✓" in the status line and the row is gone.
