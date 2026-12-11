@@ -141,8 +141,14 @@ namespace vShell.Ui
             if (isFloating)
                 SliderRow(p, "Gap from the screen edge", 1, 30, delegate { return Math.Max(1, bar.EdgeMargin); },
                           OwnLook<double>(following, stop, followBox, delegate (double v) { bar.EdgeMargin = Math.Max(1, (int)v); }));
-            Check(p, "Reserve window space", delegate { return bar.ReserveSpace; }, delegate (bool v) { bar.ReserveSpace = v; },
-                  "Maximised windows stop at the bar. Off: the bar sits on the desktop like a widget, behind your windows.");
+            Check(p, "Reserve window space", delegate { return bar.ReserveSpace; }, delegate (bool v)
+            {
+                bar.ReserveSpace = v;
+                Dispatcher.BeginInvoke(new Action(delegate { LoadBar(); }));      // Always on top shows / hides
+            }, "Maximised windows stop at the bar. Off: windows can use the whole screen.");
+            if (!bar.ReserveSpace)
+                Check(p, "Always on top", delegate { return bar.AlwaysOnTop; }, delegate (bool v) { bar.AlwaysOnTop = v; },
+                      "On: the bar stays in front of your windows, and maximised windows go under it. Off: the bar sits on the desktop like a widget, behind your windows.");
             if (isDock)
                 Check(p, "Keep the dock centred on its monitor", delegate { return bar.KeepCentered; }, delegate (bool v) { bar.KeepCentered = v; },
                       "Also in the bar's right-click menu.");

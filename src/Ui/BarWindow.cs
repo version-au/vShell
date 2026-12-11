@@ -430,8 +430,8 @@ namespace vShell.Ui
             return g;
         }
 
-        /// <summary>"Reserve window space" off: the bar lives on the desktop like a widget - behind every window, no reserved strip.</summary>
-        public bool OnDesktop { get { return !Placement.ReserveSpace; } }
+        /// <summary>"Reserve window space" off (and not Always on top): the bar lives on the desktop like a widget - behind every window, no reserved strip.</summary>
+        public bool OnDesktop { get { return !Placement.ReserveSpace && !Placement.AlwaysOnTop; } }
         bool _zOnDesktop;
 
         /// <summary>Keep a desktop-level bar on the desktop (called on placement and by the manager's desktop-layer timer).</summary>

@@ -6,6 +6,7 @@ Newest first. The heading must start with `## ` and the version number exactly a
 ## 0.38.260
 
 - A vDash plugin: your vShell colours on vDash's pages, kept in step when you change them.
+- A bar that doesn't reserve window space can now stay always on top (Settings › a bar › Always on top).
 
 ## 0.38.259 · release
 

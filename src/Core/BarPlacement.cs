@@ -19,6 +19,8 @@ namespace vShell.Core
         /// <summary>true = the bar reserves its strip of the screen (maximised windows stop at it); false = windows can use the whole screen,
         /// and the bar drops behind a maximised window on its monitor while that window is in front.</summary>
         public bool ReserveSpace { get; set; } = true;
+        /// <summary>Only with ReserveSpace off: true = the bar stays on top of windows (they can go under it); false = it sits on the desktop behind them.</summary>
+        public bool AlwaysOnTop { get; set; }
         /// <summary>Horizontal centre of the bar as a fraction (0..1) of the monitor width. Only used when FullWidth is off.</summary>
         public double CenterX { get; set; } = 0.5;
         /// <summary>Bar height in device-independent pixels (96 dpi units).</summary>

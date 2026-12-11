@@ -18,6 +18,14 @@ Build with build.cmd, run dist\vShell.exe. Your existing settings are migrated: 
 4. vDash off when vShell starts: once it's back, the colours go within a minute (vshell.log has "vDash: couldn't send the colours" lines until then).
 5. The palette: "Open vDash" opens it in the browser.
 
+## 0.38.260 - Always on top for a bar without reserved space
+1. Settings › a bar › Size and space: with Reserve window space on, no Always on top switch shows. Untick Reserve window space: Always on top shows below it (off).
+2. Always on top off: the bar sits on the desktop behind your windows, as before.
+3. Turn Always on top on: the bar comes in front of every window at once. Maximise a window on that monitor: it fills the whole screen and goes under the bar.
+4. Play a full-screen video or game on that monitor: the bar steps behind it, and comes back on top when you leave full screen.
+5. The bar list (Settings › Bars) says "always on top" for that bar. Restart vShell: still on top.
+6. Tick Reserve window space again: the switch hides, the bar reserves its strip and stays on top as a normal bar.
+
 ## 0.38.259 - run box keywords for the server apps (vMediarr 1.3.0, vPatch 1.3.0, vProxy 1.3.0, vTrace 2.3.0)
 The same shape as vDeploy's !deploy. Each keyword is in its Settings > Plugins card ("Run box keyword (without the !)"); empty turns it off. The run box's list of keywords shows each one.
 1. **!media** (vMediarr): the requests waiting (amber) and downloads (failed ones red, first). Enter on a request: Approve / Decline (Enter, then "Press Enter again: decline …", Enter) / Open Requests / Back to the list. Enter on a download: Open in vMediarr / Remove from the queue / Remove, blocklist it and look for another (both ask with a second Enter) / Copy the release name. After one: "Approved Dune ✓" in the status line and the row is gone.

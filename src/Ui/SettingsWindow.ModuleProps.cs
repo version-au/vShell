@@ -368,7 +368,7 @@ namespace vShell.Ui
             to.BorderColor = from.BorderColor;
             to.GlassEdge = from.GlassEdge;
             to.UseThemeOpacity = from.UseThemeOpacity; to.BackgroundOpacity = from.BackgroundOpacity;
-            to.EdgeMargin = from.EdgeMargin; to.ReserveSpace = from.ReserveSpace;
+            to.EdgeMargin = from.EdgeMargin; to.ReserveSpace = from.ReserveSpace; to.AlwaysOnTop = from.AlwaysOnTop;
             to.Zones = from.Zones; to.SeparatorStyle = from.SeparatorStyle;
             if (withModules) to.Modules = CloneModules(from.Modules);
         }

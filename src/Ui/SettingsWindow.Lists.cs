@@ -87,6 +87,7 @@ namespace vShell.Ui
             parts.Add(b.BarHeight + " px");
             parts.Add(b.Modules.Count == 1 ? "1 module" : b.Modules.Count + " modules");
             if (b.ReserveSpace) parts.Add("reserves space");
+            else if (b.AlwaysOnTop) parts.Add("always on top");
             parts.Add(b.FollowStyle ? "follows the bar style" : "its own look");
             return string.Join("  ·  ", parts);
         }
