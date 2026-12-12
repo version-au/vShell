@@ -337,6 +337,11 @@ namespace vShell.Ui
         FsApp GetFullScreenApp(IntPtr h, bool fromHook)
         {
             if (!CanFullScreen(h)) return null;
+            // A maximised window that can still be resized is never full screen. Apps that draw their own title bar (Brave, Discord,
+            // vTerm …) draw over the whole monitor when maximised under a bar that reserves no space, and looked full screen.
+            // Real full screen (F11, games, video) drops the sizing border or isn't maximised.
+            const long WS_THICKFRAME = 0x00040000;
+            if (Native.IsZoomed(h) && (Native.GetWindowLongAuto(h, Native.GWL_STYLE) & WS_THICKFRAME) != 0) return null;
             IntPtr mon = MonitorHelper.HandleFromWindow(h);
             if (fromHook) return new FsApp { Hwnd = h, Monitor = mon, FromHook = true };
 

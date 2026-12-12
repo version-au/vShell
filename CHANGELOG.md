@@ -3,6 +3,10 @@
 Each version's section is copied into `dist\release-notes.md` by `build.cmd` - paste that into the GitHub release.
 Newest first. The heading must start with `## ` and the version number exactly as in `vShell.csproj`.
 
+## 0.38.261
+
+- An always-on-top bar no longer drops behind maximised Brave, Discord or vSuite app windows.
+
 ## 0.38.260 · release
 
 - A vDash plugin: your vShell colours on vDash's pages, kept in step when you change them.

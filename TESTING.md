@@ -11,6 +11,12 @@ Build with build.cmd, run dist\vShell.exe. Your existing settings are migrated: 
 7. **Temperatures** - CPU/Memory/GPU module -> "Show temperature". NVIDIA GPU works without HWiNFO; CPU/RAM need HWiNFO (see README "HWiNFO and temperatures").
 8. **HWiNFO sensor module** - add "HWiNFO sensor", pick a reading, try Style = Line with a range (e.g. 30 to 95 for a temperature).
 
+## 0.38.261 - always-on-top bars stay over maximised apps that draw their own title bar
+1. A bar with Reserve window space off and Always on top on. Maximise Brave on that monitor: the bar stays in front of it. Same with Discord, vTerm and vPad.
+2. Click between them and a normal window (Notepad, Explorer), maximised or not: the bar stays on top the whole time.
+3. Brave F11 (full screen), a full-screen YouTube video, or a game on that monitor: the bar still steps behind it, and comes back when you leave full screen.
+4. A bar that reserves space: maximised windows stop at the bar, and full screen behaves as above.
+
 ## 0.38.260 - the vDash plugin (1.0.0)
 1. Settings › Plugins › add vDash. Its card: vDash's address (port 8430, e.g. http://192.168.2.80:8430) and an app key (vDash: Options › Sign-in › Apps › Make a key, vh_…) › Test: "vDash 0.4.0 - your colours are on their way". Within a moment vDash's pages (reload) take your vShell theme.
 2. Change vShell's colours (Settings › Themes): vDash follows within a few seconds (reload its page). Untick Send vShell's colours to vDash: changes stop going.
