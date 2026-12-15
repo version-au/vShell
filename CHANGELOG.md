@@ -3,7 +3,7 @@
 Each version's section is copied into `dist\release-notes.md` by `build.cmd` - paste that into the GitHub release.
 Newest first. The heading must start with `## ` and the version number exactly as in `vShell.csproj`.
 
-## 0.38.265
+## 0.38.265 · release
 
 - Win+E opens vXplorer again when vXplorer is set to open folders (a Windows update made Win+E always open File Explorer).
 
