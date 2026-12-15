@@ -13,7 +13,7 @@ Build with build.cmd, run dist\vShell.exe. Your existing settings are migrated: 
 
 ## 0.38.262 - animated icons not cut off above the bar
 Setup: a bottom bar with an icons-only taskbar (Show = Icon) and Lift, Magnify, Bounce and Glow switched on.
-1. A window that stays on top (a game in windowed mode, or any app with an "always on top" option, e.g. Task Manager > Options > Always on top), moved down so its bottom edge touches the bar. Click into it, then hover the taskbar icons: they lift / grow over the window, not cut off at the bar's top edge.
+1. A window that stays on top (a game in windowed mode, PowerToys Always On Top with Win+Ctrl+T, or a WinForms window with TopMost), moved so its edge touches the bar. Not Task Manager: its Always on top is a Windows layer above every app's, Windows' own taskbar included, so nothing can draw over it. Click into it, then hover the taskbar icons: they lift / grow over the window, not cut off at the bar's top edge.
 2. With the mouse resting on the icons, the window you clicked doesn't flicker or lose focus (the bar comes back on top without taking it).
 3. A real full-screen game or video on that monitor: the bar still steps behind it, and hovering where the bar was doesn't bring it back.
 4. Turn on the bar's outline (thick, a strong colour) and Glass edge = Strong: a lifted icon passes over the outline and the edge line, no line across it. With animations off, the bar looks as before.
