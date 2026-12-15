@@ -190,5 +190,11 @@ section (`NotifySection`, `KindPick`) + `Notify.Kinds` keys + `NotifyWatch.Hook`
   drops scheme / path / 80 / 443; kept in notify-names.json, 30 days. `NotifyApart` = sources never joined. Lists: `NotifyCards.SourceDots`
   / `SaysGrid`; a click on a joined row unfolds it (`NotifyList.Unfolded`). Plugins sending it: Uptime Kuma, vDeploy, Proxmox, vProxy,
   vPatch, UniFi, PeaNUT. Not yet: folding what runs on a machine under it (vTrace's causes) - mock-up board 4.
+- **Animated icons above the bar** (0.38.262-263): grown / lifted icons draw in the bar window's transparent room beyond the bar
+  (`DockFx.Room`), which other windows can cover. The bar comes back on top when an icon starts moving (`RaiseOverApps`), steps
+  behind a full-screen app only when that app's window covers the bar itself (`SetFullScreen` / `CoveredBy`: `Under` = a full-screen
+  app is in front, `Behind` = the z-order; borderless games call themselves full screen but stop at a reserved bar), and each run of
+  icons is kept inside the window's room (`DockFx.MinX` / `MaxX`, `Runs`). Don't test with Task Manager's Always on top: it is a
+  Windows band above every app's topmost windows - nothing can draw over it.
 - **HTTP**: one cached `HttpClient` per integration; follow https -> http redirects manually where needed (`Moonraker.GetFollow`).
 - vShell is per-monitor DPI aware; window positions are device pixels (Win32), WPF sizes are DIPs.

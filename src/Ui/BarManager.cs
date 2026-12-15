@@ -325,11 +325,11 @@ namespace vShell.Ui
             bool raised = false;
             foreach (var b in _bars)
             {
-                bool under = false;
+                bool under = false, covers = false;
                 foreach (var a in _fsApps)
-                    if (a.Monitor == IntPtr.Zero || a.Monitor == b.MonitorHandle) { under = true; break; }
+                    if (a.Monitor == IntPtr.Zero || a.Monitor == b.MonitorHandle) { under = true; if (b.CoveredBy(a.Hwnd)) covers = true; }
                 if (under && b == popupBar) { under = false; raised = true; }
-                b.Under = under;
+                b.SetFullScreen(under, covers);
             }
             if (raised) open.BringToTop();
         }
@@ -1181,7 +1181,7 @@ namespace vShell.Ui
                     CornerRadius = Math.Max(0, p.CornerRadius),
                     BorderThickness = p.ShowBorder ? Math.Max(0.5, Math.Min(12, p.BorderThickness)) : 0,
                     Outline = Theme.Faded(b.Theme.Resolve(p.BorderColor, b.Theme.MainAccent), p.BorderOpacity),
-                    Theme = b.Theme, BehindFullScreen = b.Under
+                    Theme = b.Theme, BehindFullScreen = b.Behind
                 });
             }
             return l;

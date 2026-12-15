@@ -232,8 +232,18 @@ namespace vShell.Ui
             // every row and column grows evenly to both sides
             var shiftX = new Dictionary<Item, double>();
             var shiftY = new Dictionary<Item, double>();
-            foreach (List<Item> row in Lines(live, false)) Spread(row, false, shiftX);
-            if (_centre) foreach (List<Item> col in Lines(live, true)) Spread(col, true, shiftY);
+            if (_centre)
+            {
+                foreach (List<Item> row in Lines(live, false)) Spread(row, false, shiftX);
+                foreach (List<Item> col in Lines(live, true)) Spread(col, true, shiftY);
+            }
+            else
+            {
+                // a bar: each run of icons side by side spreads on its own (a launcher at one end doesn't push a taskbar at the other),
+                // kept inside the room the bar's window has
+                foreach (List<Item> row in Lines(live, false))
+                    foreach (List<Item> run in Runs(row)) { Spread(run, false, shiftX); KeepInside(run, shiftX); }
+            }
 
             foreach (Item it in live)
             {
@@ -308,6 +318,54 @@ namespace vShell.Ui
                 double extra = (vertical ? it.BaseH : it.BaseW) * (it.MagV - 1);
                 into[it] = before + extra / 2 - total / 2;      // bar units
                 before += extra;
+            }
+        }
+
+        /// <summary>
+        /// On a bar: where the grown icons may reach along it (root coordinates) - the bar plus the room its window has beside it. A bar
+        /// against the monitor's edge has none there, so spreading the row evenly to both sides pushed the end icon off the screen.
+        /// </summary>
+        public double MinX = double.NegativeInfinity, MaxX = double.PositiveInfinity;
+
+        /// <summary>A row (sorted along it) cut where there is a gap between two icons: other modules in between, or a spacer.</summary>
+        static List<List<Item>> Runs(List<Item> row)
+        {
+            var runs = new List<List<Item>>();
+            List<Item> cur = null;
+            Item last = null;
+            foreach (Item it in row)
+            {
+                double gap = last == null ? 0 : (it.BaseX - it.BaseW / 2) - (last.BaseX + last.BaseW / 2);
+                if (cur == null || gap > Math.Max(8, last.BaseW / 2)) { cur = new List<Item>(); runs.Add(cur); }
+                cur.Add(it);
+                last = it;
+            }
+            return runs;
+        }
+
+        /// <summary>The row slid back inside MinX..MaxX if spreading took either end past it (centred when it is wider than that).</summary>
+        void KeepInside(List<Item> live, Dictionary<Item, double> shift)
+        {
+            if (live.Count == 0 || double.IsInfinity(MinX) && double.IsInfinity(MaxX)) return;
+            double l = double.MaxValue, r = double.MinValue;
+            foreach (Item it in live)
+            {
+                double s = it.MagV * (it.Cfg.DockLift && !it.Cfg.DockMagnify ? 1 + LiftGrow * it.HoverV : 1);
+                double sh;
+                shift.TryGetValue(it, out sh);
+                l = Math.Min(l, it.BaseX + sh - it.BaseW * s / 2);
+                r = Math.Max(r, it.BaseX + sh + it.BaseW * s / 2);
+            }
+            double move = 0;
+            if (r - l > MaxX - MinX) move = (MinX + MaxX) / 2 - (l + r) / 2;
+            else if (l < MinX) move = MinX - l;
+            else if (r > MaxX) move = MaxX - r;
+            if (move == 0) return;
+            foreach (Item it in live)
+            {
+                double sh;
+                shift.TryGetValue(it, out sh);
+                shift[it] = sh + move;
             }
         }
 

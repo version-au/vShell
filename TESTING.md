@@ -11,6 +11,14 @@ Build with build.cmd, run dist\vShell.exe. Your existing settings are migrated: 
 7. **Temperatures** - CPU/Memory/GPU module -> "Show temperature". NVIDIA GPU works without HWiNFO; CPU/RAM need HWiNFO (see README "HWiNFO and temperatures").
 8. **HWiNFO sensor module** - add "HWiNFO sensor", pick a reading, try Style = Line with a range (e.g. 30 to 95 for a temperature).
 
+## 0.38.263 - borderless games, and the end icon staying on screen
+Setup: a bar that reserves window space, with an icons-only taskbar or launcher and Magnify (and Lift / Glow) on.
+1. A game in borderless window mode on that monitor (it stops at the bar). Hover the bar's icons: they grow over the game, not cut off at the bar's edge. Tray balloons still wait while the game is in front.
+2. A game or video that really covers the whole screen, bar included (exclusive full screen, F11 in a browser on a bar that doesn't reserve space): the bar still steps behind it and comes back when you leave it.
+3. A full-width bar (or one pushed against the left edge) with the launcher / taskbar starting at its left end: magnify the first icon - it grows and the row spreads to the right, nothing goes off the screen. Same at the right end.
+4. A launcher at the left end and a taskbar at the right end of one bar: magnifying the launcher doesn't move the taskbar's icons.
+5. A centred dock with room around it: icons still spread evenly to both sides, as before.
+
 ## 0.38.262 - animated icons not cut off above the bar
 Setup: a bottom bar with an icons-only taskbar (Show = Icon) and Lift, Magnify, Bounce and Glow switched on.
 1. A window that stays on top (a game in windowed mode, PowerToys Always On Top with Win+Ctrl+T, or a WinForms window with TopMost), moved so its edge touches the bar. Not Task Manager: its Always on top is a Windows layer above every app's, Windows' own taskbar included, so nothing can draw over it. Click into it, then hover the taskbar icons: they lift / grow over the window, not cut off at the bar's top edge.

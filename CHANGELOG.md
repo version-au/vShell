@@ -3,6 +3,11 @@
 Each version's section is copied into `dist\release-notes.md` by `build.cmd` - paste that into the GitHub release.
 Newest first. The heading must start with `## ` and the version number exactly as in `vShell.csproj`.
 
+## 0.38.263
+
+- A borderless full-screen game that stops at the bar no longer sends the bar behind it, so animated icons aren't cut off over the game.
+- Grown icons at the end of a bar that touches the screen's edge stay on the screen.
+
 ## 0.38.262 · release
 
 - Animated taskbar and launcher icons are no longer cut off at the top of the bar by a game or other window kept on top.

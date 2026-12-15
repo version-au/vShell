@@ -50,6 +50,7 @@ namespace vShell.Ui
         DockFx _fx;                  // dock animations (Dock layout, icon-only Launcher / Taskbar), null otherwise
         readonly Canvas _fxLayer = new Canvas { IsHitTestVisible = false };     // the dock glow halos: on the bar, under the icons
         double _fxAway, _fxSide;     // room (DIPs) the animations need beyond the bar: away from the edge, and on each side
+        double _fxMinX = double.NegativeInfinity, _fxMaxX = double.PositiveInfinity;     // where grown icons may reach along the bar (from the last placing)
 
         /// <summary>The icon animations of this bar (null when no module wants them).</summary>
         public DockFx Fx { get { return _fx; } }       // background blur: the blurred wallpaper under the bar
@@ -310,7 +311,10 @@ namespace vShell.Ui
                 {
                     bool fullscreen = lParam != IntPtr.Zero;
                     if (OnDesktop) return IntPtr.Zero;
-                    Native.SetWindowPos(_hwnd, fullscreen ? Native.HWND_BOTTOM : Native.HWND_TOPMOST, 0, 0, 0, 0,
+                    // only behind a full-screen window that covers the bar (a borderless game that stops at the bar leaves it on top);
+                    // leaving full screen: on top again unless vShell's own check still has the bar behind one
+                    bool down = fullscreen ? CoveredBy(Native.GetForegroundWindow()) : _behind;
+                    Native.SetWindowPos(_hwnd, down ? Native.HWND_BOTTOM : Native.HWND_TOPMOST, 0, 0, 0, 0,
                                         Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
                 }
                 return IntPtr.Zero;
@@ -427,7 +431,7 @@ namespace vShell.Ui
         long _raisedAt = -10000;
         void RaiseOverApps()
         {
-            if (_hwnd == IntPtr.Zero || _under || OnDesktop) return;
+            if (_hwnd == IntPtr.Zero || _behind || OnDesktop) return;
             long now = Environment.TickCount64;
             if (now - _raisedAt < 500) return;     // the mouse moving along the icons starts them again and again
             _raisedAt = now;
@@ -479,7 +483,7 @@ namespace vShell.Ui
                     // back to a normal bar: on top of everything again
                     _zOnDesktop = false;
                     Topmost = true;
-                    if (!_under) Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+                    if (!_behind) Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
                 }
                 return;
             }
@@ -492,20 +496,36 @@ namespace vShell.Ui
             DesktopLayer.Place(_hwnd, false);
         }
 
-        bool _under;
-        /// <summary>true while a full-screen app is in front on this bar's monitor: the bar sits behind everything instead of topmost.</summary>
-        public bool Under
+        bool _under, _behind;
+        /// <summary>true while a full-screen app is in front on this bar's monitor (its tray balloons wait).</summary>
+        public bool Under { get { return _under; } }
+        /// <summary>
+        /// true while that app also covers the bar itself: the bar sits behind everything instead of topmost. A borderless game that
+        /// stops at the bar (it says it is full screen, but the bar's strip is reserved) leaves the bar on top: only the room over the
+        /// game for the animated icons would be behind it, and they were cut off at the bar's edge.
+        /// </summary>
+        public bool Behind { get { return _behind; } }
+
+        /// <summary>A full-screen app is (not) in front on this monitor; covers = its window reaches over the bar.</summary>
+        public void SetFullScreen(bool under, bool covers)
         {
-            get { return _under; }
-            set
-            {
-                if (_under == value) return;
-                _under = value;
-                if (_mgr != null) _mgr.BarsMoved();
-                if (_hwnd == IntPtr.Zero || OnDesktop) return;     // a desktop-level bar is behind windows anyway
-                Native.SetWindowPos(_hwnd, value ? Native.HWND_BOTTOM : Native.HWND_TOPMOST, 0, 0, 0, 0,
-                                    Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
-            }
+            bool behind = under && covers;
+            if (_under == under && _behind == behind) return;
+            bool zChanged = _behind != behind;
+            _under = under;
+            _behind = behind;
+            if (_mgr != null) _mgr.BarsMoved();
+            if (!zChanged || _hwnd == IntPtr.Zero || OnDesktop) return;     // a desktop-level bar is behind windows anyway
+            Native.SetWindowPos(_hwnd, behind ? Native.HWND_BOTTOM : Native.HWND_TOPMOST, 0, 0, 0, 0,
+                                Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+        }
+
+        /// <summary>This window (a full-screen app's) reaches over the bar itself - not only over the room above it.</summary>
+        public bool CoveredBy(IntPtr hwnd)
+        {
+            RECT w, b = BarRect;
+            if (hwnd == IntPtr.Zero || b.Right <= b.Left || !Native.GetWindowRect(hwnd, out w)) return true;     // can't tell: as before
+            return w.Left < b.Right && w.Right > b.Left && w.Top < b.Bottom && w.Bottom > b.Top;
         }
 
         double _scale = 1.0;
@@ -524,7 +544,7 @@ namespace vShell.Ui
             _fxAway = _fxSide = 0;
             // icon animations (any layout): icon-only Launcher / Taskbar modules that ask for them
             DockFx.Room(Placement.Modules, Placement.BarHeight, out _fxAway, out _fxSide);
-            if (_fxAway > 0 || _fxSide > 0) _fx = new DockFx(_root, _fxLayer, Placement.Edge == "Top") { Starting = RaiseOverApps };
+            if (_fxAway > 0 || _fxSide > 0) _fx = new DockFx(_root, _fxLayer, Placement.Edge == "Top") { Starting = RaiseOverApps, MinX = _fxMinX, MaxX = _fxMaxX };
             _panel.ClipToBounds = _fx == null;      // grown / lifted icons may reach past the bar
             PlaceSheen();
             UpdateCorners();
@@ -887,7 +907,7 @@ namespace vShell.Ui
             int ra = _fx != null ? (int)Math.Ceiling(_fxAway * scale) : 0, rs = _fx != null ? (int)Math.Ceiling(_fxSide * scale) : 0;
             string key = string.Concat(mon.Handle.ToInt64(), "|", mon.Bounds.Left, ",", mon.Bounds.Top, ",", mon.Bounds.Right, ",", mon.Bounds.Bottom, "|", scale, "|",
                                        w, "|", h, "|", m, "|", top, "|", Placement.FullWidth, "|", Placement.CenterX, "|", Placement.KeepCentered, "|", Styles.LayoutOf(Placement), "|",
-                                       _appBarRegistered, "|", bw, "|", ra, "|", rs, "|", _under, "|", OnDesktop);
+                                       _appBarRegistered, "|", bw, "|", ra, "|", rs, "|", _behind, "|", OnDesktop);
             if (key == _placedKey && StillWherePut()) return;
             _placedKey = key;
 
@@ -978,8 +998,12 @@ namespace vShell.Ui
             // the side room never reaches onto the next monitor (a full-width bar gets none)
             int rl = Math.Max(0, Math.Min(rs, x - _oL - mon.Bounds.Left)), rr = Math.Max(0, Math.Min(rs, mon.Bounds.Right - (x + w + _oR)));
             _host.Margin = new Thickness(rl / scale, top ? 0 : ra / scale, rr / scale, top ? ra / scale : 0);
+            // grown icons stay inside the window (the bar's own coordinates: 0 = its left edge)
+            _fxMinX = -(_oL + rl) / scale;
+            _fxMaxX = (w + _oR + rr) / scale;
+            if (_fx != null) { _fx.MinX = _fxMinX; _fx.MaxX = _fxMaxX; }
             Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, x - _oL - rl, y - _oT - (top ? 0 : ra), w + _oL + _oR + rl + rr, h + _oT + _oB + ra,
-                                Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW | (_under || OnDesktop ? Native.SWP_NOZORDER : 0));
+                                Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW | (_behind || OnDesktop ? Native.SWP_NOZORDER : 0));
             PlaceZ();
             // what Windows actually made of it (it may round or clamp): the once-a-second check compares with this
             _hasPlacedWin = Native.GetWindowRect(_hwnd, out _placedWin);
