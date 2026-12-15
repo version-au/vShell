@@ -44,6 +44,7 @@ namespace vShell.Ui
         readonly Border _outline = new Border { IsHitTestVisible = false, Background = null };
         readonly Border _sheen = new Border { IsHitTestVisible = false, Visibility = Visibility.Collapsed };     // the glass edge
         readonly Grid _host = new Grid();
+        readonly Grid _rootContent = new Grid();     // inside the bar: the glow layer, (with icon animations) the glass edge, the modules
         /// <summary>The blur mode this window was made with (null = no blur: a layered window as before).</summary>
         readonly Glass _glass;
         DockFx _fx;                  // dock animations (Dock layout, icon-only Launcher / Taskbar), null otherwise
@@ -105,14 +106,15 @@ namespace vShell.Ui
             _panel.Margin = new Thickness(6, 0, 6, 0);
             _panel.ClipToBounds = true;
             // the dock glow layer sits on the bar's background, under the modules
-            var rootContent = new Grid();
-            rootContent.Children.Add(_fxLayer);
-            rootContent.Children.Add(_panel);
-            _root.Child = rootContent;
+            _rootContent.Children.Add(_fxLayer);
+            _rootContent.Children.Add(_panel);
+            _root.Child = _rootContent;
+            // the outline lies in the room around the bar, never over it: under the bar, so icons that lift past the edge go over it
             _host.Children.Add(_glass);
+            _host.Children.Add(_outline);
             _host.Children.Add(_root);
             _host.Children.Add(_sheen);
-            _host.Children.Add(_outline);
+            _panel.Uncut = delegate (ModuleHost h) { return _fx != null && DockFx.IconsOnly(h.Config) && DockFx.Wanted(h.Config); };
             Content = _host;
 
             _layoutTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
@@ -375,7 +377,7 @@ namespace vShell.Ui
                 cr.BottomRight > 0 ? cr.BottomRight + rb : 0, cr.BottomLeft > 0 ? cr.BottomLeft + lb : 0);
             _glass.Margin = o;
             _glass.SetCorners(cr);
-            _sheen.Margin = o;
+            _sheen.Margin = _sheen.Parent == _host ? o : new Thickness(0);     // inside the bar it is already where the bar is
             EdgeFx.GlassEdge(_sheen, Placement.GlassEdge, cr);
             UpdateContentClip();
         }
@@ -390,14 +392,46 @@ namespace vShell.Ui
             double w = _root.ActualWidth, h = _root.ActualHeight;
             CornerRadius cr = _root.CornerRadius;
             bool round = cr.TopLeft > 0 || cr.TopRight > 0 || cr.BottomRight > 0 || cr.BottomLeft > 0;
-            if (!round || w < 1 || h < 1) { _panel.Clip = null; return; }
+            if (!round || w < 1 || h < 1) { _panel.Clip = null; _panel.Corners = null; _panel.RecutCorners(); return; }
             // the panel sits inside the bar with a margin: the bar's box in the panel's own coordinates
             var r = new Rect(-_panel.Margin.Left, -_panel.Margin.Top, w, h);
             var wedges = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(r), RoundedRect(r, cr));
             var all = new RectangleGeometry(new Rect(r.Left - 4000, r.Top - 4000, r.Width + 8000, r.Height + 8000));
             var clip = new CombinedGeometry(GeometryCombineMode.Exclude, all, wedges);
             clip.Freeze();
-            _panel.Clip = clip;
+            // icon animations on: each module is cut on its own, all but the animated icons, which may pass over a corner
+            _panel.Clip = _fx == null ? clip : null;
+            _panel.Corners = _fx == null ? null : clip;
+            _panel.RecutCorners();
+        }
+
+        /// <summary>
+        /// The glass edge is drawn over the bar. With icon animations on it goes inside the bar, under the modules, so icons that lift
+        /// past the bar's edge have no line drawn across them.
+        /// </summary>
+        void PlaceSheen()
+        {
+            Panel want = _fx != null ? (Panel)_rootContent : _host;
+            if (_sheen.Parent == want) return;
+            var from = _sheen.Parent as Panel;
+            if (from != null) from.Children.Remove(_sheen);
+            if (want == _rootContent) want.Children.Insert(1, _sheen);     // over the glow layer, under the modules
+            else want.Children.Add(_sheen);
+        }
+
+        /// <summary>
+        /// An icon starts to move: put the bar back on top. Grown and lifted icons draw in the room above the bar, which a window that is
+        /// itself always on top (a game in a window, an overlay) can cover after it was clicked - the icons were cut off at the bar's edge.
+        /// Not while a full-screen app has the bar behind it, nor for a bar on the desktop.
+        /// </summary>
+        long _raisedAt = -10000;
+        void RaiseOverApps()
+        {
+            if (_hwnd == IntPtr.Zero || _under || OnDesktop) return;
+            long now = Environment.TickCount64;
+            if (now - _raisedAt < 500) return;     // the mouse moving along the icons starts them again and again
+            _raisedAt = now;
+            Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
         }
 
         /// <summary>
@@ -490,9 +524,10 @@ namespace vShell.Ui
             _fxAway = _fxSide = 0;
             // icon animations (any layout): icon-only Launcher / Taskbar modules that ask for them
             DockFx.Room(Placement.Modules, Placement.BarHeight, out _fxAway, out _fxSide);
-            if (_fxAway > 0 || _fxSide > 0) _fx = new DockFx(_root, _fxLayer, Placement.Edge == "Top");
+            if (_fxAway > 0 || _fxSide > 0) _fx = new DockFx(_root, _fxLayer, Placement.Edge == "Top") { Starting = RaiseOverApps };
             _panel.ClipToBounds = _fx == null;      // grown / lifted icons may reach past the bar
-            UpdateContentClip();
+            PlaceSheen();
+            UpdateCorners();
             _panel.Zones = Placement.Zones && Placement.FullWidth;
             _panel.Children.Clear();
             _taskMods.Clear();

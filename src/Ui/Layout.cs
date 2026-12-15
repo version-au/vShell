@@ -97,6 +97,28 @@ namespace vShell.Ui
         /// <summary>How much wider the modules that can't shrink are than the bar (0 = they fit), from the last measure.</summary>
         public double Overflow;
 
+        /// <summary>
+        /// With icon animations on the panel itself isn't cut: each module is cut at the bar's rounded corners on its own (Corners, in
+        /// panel coordinates), except the ones Uncut says no for (animated icons, which may reach past the bar). null = no cutting here.
+        /// </summary>
+        public Geometry Corners;
+        public Func<ModuleHost, bool> Uncut;
+
+        /// <summary>Corners or Uncut changed: cut the modules again.</summary>
+        public void RecutCorners() { InvalidateArrange(); }
+
+        void CutCorners(UIElement c)
+        {
+            var h = c as ModuleHost;
+            if (h == null) return;
+            if (Corners == null || (Uncut != null && Uncut(h))) { if (h.Clip != null) h.Clip = null; return; }
+            Vector off = VisualTreeHelper.GetOffset(h);     // where it really sits (its margin included)
+            Geometry g = Corners.Clone();
+            g.Transform = new TranslateTransform(-off.X, -off.Y);
+            g.Freeze();
+            h.Clip = g;
+        }
+
         protected override Size MeasureOverride(Size available)
         {
             int n = InternalChildren.Count;
@@ -240,6 +262,7 @@ namespace vShell.Ui
                 double w = i < _w.Length ? _w[i] : 0;
                 if (_x != null && i < _x.Length) x = _x[i];
                 InternalChildren[i].Arrange(new Rect(x, 0, w, finalSize.Height));
+                CutCorners(InternalChildren[i]);
                 x += w;
             }
             return finalSize;

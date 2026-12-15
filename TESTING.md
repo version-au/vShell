@@ -11,6 +11,16 @@ Build with build.cmd, run dist\vShell.exe. Your existing settings are migrated: 
 7. **Temperatures** - CPU/Memory/GPU module -> "Show temperature". NVIDIA GPU works without HWiNFO; CPU/RAM need HWiNFO (see README "HWiNFO and temperatures").
 8. **HWiNFO sensor module** - add "HWiNFO sensor", pick a reading, try Style = Line with a range (e.g. 30 to 95 for a temperature).
 
+## 0.38.262 - animated icons not cut off above the bar
+Setup: a bottom bar with an icons-only taskbar (Show = Icon) and Lift, Magnify, Bounce and Glow switched on.
+1. A window that stays on top (a game in windowed mode, or any app with an "always on top" option, e.g. Task Manager > Options > Always on top), moved down so its bottom edge touches the bar. Click into it, then hover the taskbar icons: they lift / grow over the window, not cut off at the bar's top edge.
+2. With the mouse resting on the icons, the window you clicked doesn't flicker or lose focus (the bar comes back on top without taking it).
+3. A real full-screen game or video on that monitor: the bar still steps behind it, and hovering where the bar was doesn't bring it back.
+4. Turn on the bar's outline (thick, a strong colour) and Glass edge = Strong: a lifted icon passes over the outline and the edge line, no line across it. With animations off, the bar looks as before.
+5. Corner radius 20 on the bar: the first and last icons, magnified, are whole over the rounded corners. A graph module at the end of a bar (animations on and off) is still cut at the corner.
+6. Glow size at its largest: the glow above a hovered icon fades out evenly, not cut off flat.
+7. Bar on the top edge: the same, with icons growing downwards.
+
 ## 0.38.261 - always-on-top bars stay over maximised apps that draw their own title bar
 1. A bar with Reserve window space off and Always on top on. Maximise Brave on that monitor: the bar stays in front of it. Same with Discord, vTerm and vPad.
 2. Click between them and a normal window (Notepad, Explorer), maximised or not: the bar stays on top the whole time.

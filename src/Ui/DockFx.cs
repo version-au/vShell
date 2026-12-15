@@ -85,8 +85,11 @@ namespace vShell.Ui
                 if (c == null || !IconsOnly(c) || !Wanted(c)) continue;
                 bool lift = c.DockLift && !c.DockMagnify;
                 double grow = c.DockMagnify ? unit * 0.8 * (c.DockMagnifyPercent / 100.0 - 1) : lift ? unit * 0.8 * LiftGrow : 0;
-                // the halo reaches past the icon by half of what it is bigger than the icon
-                double glow = c.DockGlow ? Math.Max(0, unit * 0.8 * (c.DockGlowSize / 100.0 - 1) / 2 - unit * 0.1) : 0;
+                // the halo reaches past the icon by half of what it is bigger than the icon; the close glow (a drop shadow on the icon)
+                // by about its blur, grown with the icon - whichever reaches further
+                double halo = c.DockGlow ? Math.Max(0, unit * 0.8 * (c.DockGlowSize / 100.0 - 1) / 2 - unit * 0.1) : 0;
+                double iconGrow = c.DockMagnify ? Math.Max(1, c.DockMagnifyPercent / 100.0) : lift ? 1 + LiftGrow : 1;
+                double glow = c.DockGlow ? Math.Max(halo, ShadowBlur(c) * iconGrow) : 0;
                 double a = grow + (lift ? LiftHeight : 0) + (c.DockBounce ? BounceHeight : 0) + glow + 4;
                 double s = Math.Max(c.DockMagnify ? unit * 1.4 * (c.DockMagnifyPercent / 100.0 - 1) : 0, glow) + 4;
                 away = Math.Max(away, a);
@@ -95,6 +98,12 @@ namespace vShell.Ui
             away = Math.Ceiling(away);
             side = Math.Ceiling(side);
         }
+
+        /// <summary>The close glow's blur (DIPs): how far it reaches past the icon.</summary>
+        static double ShadowBlur(ModuleConfig c) { return 6 + 10 * c.DockGlowSize / 100.0; }
+
+        /// <summary>Called when something starts to move (the bar puts itself back on top of other always-on-top windows).</summary>
+        public Action Starting;
 
         /// <summary>Animate this button (icon = the part that glows). Call once, when the button is made.</summary>
         public void Add(FrameworkElement button, FrameworkElement icon, ModuleConfig cfg, Color glow)
@@ -109,7 +118,7 @@ namespace vShell.Ui
             if (cfg.DockGlow)
             {
                 // a close glow hugging the icon's shape, plus a wider halo around it
-                it.Glow = new DropShadowEffect { Color = glow, ShadowDepth = 0, BlurRadius = 6 + 10 * cfg.DockGlowSize / 100.0, Opacity = 0, RenderingBias = RenderingBias.Performance };
+                it.Glow = new DropShadowEffect { Color = glow, ShadowDepth = 0, BlurRadius = ShadowBlur(cfg), Opacity = 0, RenderingBias = RenderingBias.Performance };
                 if (_layer != null)
                 {
                     var brush = new RadialGradientBrush();
@@ -157,6 +166,8 @@ namespace vShell.Ui
             _running = true;
             _last = _clock.Elapsed.TotalSeconds;
             CompositionTarget.Rendering += Tick;
+            var h = Starting;
+            if (h != null) { try { h(); } catch (Exception ex) { Log.Write("Dock animation: " + ex.Message); } }
         }
 
         /// <summary>Stop animating (the bar is closing or rebuilding its modules).</summary>
