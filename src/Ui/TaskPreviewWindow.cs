@@ -297,8 +297,13 @@ namespace vShell.Ui
         {
             r = new RECT();
             if (_anchor == null || PresentationSource.FromVisual(_anchor) == null || _anchor.ActualWidth <= 0) return false;
-            Point a = _anchor.PointToScreen(new Point(0, 0));
-            Point b = _anchor.PointToScreen(new Point(_anchor.ActualWidth, _anchor.ActualHeight));
+            // where the button rests, without its own animation (grown / lifted / bounced): the preview keeps the same distance
+            // from the bar whether the icon is magnified or not
+            Visual from = VisualTreeHelper.GetParent(_anchor) as Visual;
+            Vector off = VisualTreeHelper.GetOffset(_anchor);
+            if (from == null || PresentationSource.FromVisual(from) == null) { from = _anchor; off = new Vector(); }
+            Point a = from.PointToScreen(new Point(off.X, off.Y));
+            Point b = from.PointToScreen(new Point(off.X + _anchor.ActualWidth, off.Y + _anchor.ActualHeight));
             r.Left = (int)a.X; r.Top = (int)a.Y; r.Right = (int)b.X; r.Bottom = (int)b.Y;
             return true;
         }

@@ -260,7 +260,7 @@ namespace vShell.Ui
             try
             {
                 RECT r;
-                Native.GetWindowRect(_bar.Handle, out r);
+                BarWindow.EdgeOf(_bar, out r);
                 MonitorInfo mon = MonitorHelper.FromPoint((r.Left + r.Right) / 2, (r.Top + r.Bottom) / 2);
                 uint dpi = Native.GetDpiForWindow(_bar.Handle);
                 double scale = dpi > 0 ? dpi / 96.0 : 1.0;

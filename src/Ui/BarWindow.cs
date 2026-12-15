@@ -520,6 +520,33 @@ namespace vShell.Ui
                                 Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
         }
 
+        /// <summary>
+        /// The bar as seen, outline included (device px) - not the window, which with icon animations also holds transparent room for
+        /// the grown icons. Popups sit against this, so they keep the same distance from the bar with the animations on or off.
+        /// </summary>
+        public RECT EdgeRect
+        {
+            get
+            {
+                RECT b = BarRect;
+                if (b.Right > b.Left && b.Bottom > b.Top)
+                    return new RECT { Left = b.Left - _oL, Top = b.Top - _oT, Right = b.Right + _oR, Bottom = b.Bottom + _oB };
+                RECT w;
+                Native.GetWindowRect(_hwnd, out w);
+                return w;
+            }
+        }
+
+        /// <summary>The edge popups sit against: a bar's EdgeRect, a widget's window.</summary>
+        public static bool EdgeOf(IModuleHost host, out RECT r)
+        {
+            r = new RECT();
+            if (host == null) return false;
+            var bar = host as BarWindow;
+            if (bar != null) { r = bar.EdgeRect; return r.Right > r.Left; }
+            return Native.GetWindowRect(host.Handle, out r);
+        }
+
         /// <summary>This window (a full-screen app's) reaches over the bar itself - not only over the room above it.</summary>
         public bool CoveredBy(IntPtr hwnd)
         {

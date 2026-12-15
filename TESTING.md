@@ -11,6 +11,14 @@ Build with build.cmd, run dist\vShell.exe. Your existing settings are migrated: 
 7. **Temperatures** - CPU/Memory/GPU module -> "Show temperature". NVIDIA GPU works without HWiNFO; CPU/RAM need HWiNFO (see README "HWiNFO and temperatures").
 8. **HWiNFO sensor module** - add "HWiNFO sensor", pick a reading, try Style = Line with a range (e.g. 30 to 95 for a temperature).
 
+## 0.38.264 - popups against the bar with icon animations on
+Setup: a bar with an icons-only taskbar or launcher and Magnify (big, e.g. 200 %) and Bounce on, and a Start menu module.
+1. Open the Start menu (button or Windows key): it sits just above a bottom bar (below a top bar), the same gap as on a bar without animations - not floating a grown icon's height away.
+2. A launcher group's menu, the tray popup, a clock / weather popup and a plugin's popup on that bar: the same small gap.
+3. Hover a taskbar icon until its window previews open: they sit just over the bar, not over the magnified icon. Move along the icons: the previews stay at the same height.
+4. A tray balloon (an app's notification from the tray) on that bar: next to the bar, not above the room.
+5. Animations off: every popup is where it was before.
+
 ## 0.38.263 - borderless games, and the end icon staying on screen
 Setup: a bar that reserves window space, with an icons-only taskbar or launcher and Magnify (and Lift / Glow) on.
 1. A game in borderless window mode on that monitor (it stops at the bar). Hover the bar's icons: they grow over the game, not cut off at the bar's edge. Tray balloons still wait while the game is in front.

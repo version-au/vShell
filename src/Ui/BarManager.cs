@@ -884,8 +884,7 @@ namespace vShell.Ui
             if (bar == null) bar = _bars[0];
             if (bar.Under) return;     // a full-screen app (game, video) is in front: stay quiet
 
-            RECT barRect;
-            Native.GetWindowRect(bar.Handle, out barRect);
+            RECT barRect = bar.EdgeRect;     // the bar itself, not its window's room for animated icons
             RECT anchor = barRect, icon;
             if (bar.TryGetTrayIconRect(ic, out icon)) { anchor.Left = icon.Left; anchor.Right = icon.Right; }
             else { anchor.Left = barRect.Right - 40; anchor.Right = barRect.Right; }

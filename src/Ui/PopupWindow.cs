@@ -286,7 +286,7 @@ namespace vShell.Ui
             try
             {
                 RECT bar;
-                if (!Native.GetWindowRect(_bar.Handle, out bar)) return double.PositiveInfinity;
+                if (!BarWindow.EdgeOf(_bar, out bar)) return double.PositiveInfinity;
                 double cx = (bar.Left + bar.Right) / 2.0;
                 try
                 {
@@ -368,7 +368,7 @@ namespace vShell.Ui
 
             // start on the bar's monitor so WPF lays the content out with that monitor's DPI
             RECT bar;
-            Native.GetWindowRect(_bar.Handle, out bar);
+            BarWindow.EdgeOf(_bar, out bar);
             int sx = bar.Left + 4, sy = bar.Top + 4;
             try
             {
@@ -576,7 +576,7 @@ namespace vShell.Ui
             if (_hwnd == IntPtr.Zero || _closed) return;
             RECT me, bar;
             if (!Native.GetWindowRect(_hwnd, out me)) return;
-            Native.GetWindowRect(_bar.Handle, out bar);
+            BarWindow.EdgeOf(_bar, out bar);     // the bar itself, not its window's room for animated icons
             int pw = me.Width, ph = me.Height;
             try
             {
