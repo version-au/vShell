@@ -3,7 +3,7 @@
 Each version's section is copied into `dist\release-notes.md` by `build.cmd` - paste that into the GitHub release.
 Newest first. The heading must start with `## ` and the version number exactly as in `vShell.csproj`.
 
-## 0.38.262
+## 0.38.262 · release
 
 - Animated taskbar and launcher icons are no longer cut off at the top of the bar by a game or other window kept on top.
 - Animated icons now pass over the bar's outline and glass edge, and over its rounded corners, instead of under them.
