@@ -11,6 +11,15 @@ Build with build.cmd, run dist\vShell.exe. Your existing settings are migrated: 
 7. **Temperatures** - CPU/Memory/GPU module -> "Show temperature". NVIDIA GPU works without HWiNFO; CPU/RAM need HWiNFO (see README "HWiNFO and temperatures").
 8. **HWiNFO sensor module** - add "HWiNFO sensor", pick a reading, try Style = Line with a range (e.g. 30 to 95 for a temperature).
 
+## 0.38.265 - Win+E for vXplorer
+
+1. In vXplorer, Options > Windows > Open folders with vXplorer on. Within 2 s vshell.log says "Win+E opens ...\vXplorer.exe (vShell takes the key - Windows no longer does it)".
+2. Press Win+E: a new vXplorer window opens, no File Explorer window, and Windows' Start menu doesn't open when you let go of the Windows key.
+3. Hold Win+E down for a second: still just one new window.
+4. With a Start menu module using the Windows key: a lone Windows-key press still opens vShell's menu; Win+E still opens vXplorer. Without one: a lone press opens Windows' Start menu as normal.
+5. Turn the vXplorer option off: the log says "Win+E is File Explorer's again" and Win+E opens File Explorer.
+6. Other Win shortcuts (Win+R, Win+D, Win+Shift+S) behave as normal throughout.
+7. With an app running as administrator in front, Win+E opens File Explorer (Windows doesn't let vShell see keys meant for it) - expected.
 ## 0.38.264 - popups against the bar with icon animations on
 Setup: a bar with an icons-only taskbar or launcher and Magnify (big, e.g. 200 %) and Bounce on, and a Start menu module.
 1. Open the Start menu (button or Windows key): it sits just above a bottom bar (below a top bar), the same gap as on a bar without animations - not floating a grown icon's height away.

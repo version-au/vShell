@@ -6,8 +6,10 @@ namespace vShell.Core
 {
     /// <summary>
     /// Detects a lone press of the Windows key (pressed and released with no other key in between) through a low-level keyboard hook.
-    /// Combinations such as Win+E are left alone. A lone press is "masked" with an unassigned key so Windows itself
-    /// does not also open its own Start menu. Must be created and started on the UI thread.
+    /// Combinations are left alone, except Win+E while <see cref="TakeWinE"/> says so (another file manager set for Win+E -
+    /// <see cref="WinECommand"/>): then E never reaches Windows and <see cref="WinE"/> is raised. A lone press (with <see cref="LoneWin"/>)
+    /// or a taken Win+E is "masked" with an unassigned key so Windows itself does not also open its own Start menu.
+    /// One hook for both: two would see each other's swallowed keys as a lone press. Must be created and started on the UI thread.
     /// </summary>
     public sealed class WinKeyHook : IDisposable
     {
@@ -28,16 +30,29 @@ namespace vShell.Core
         const int WH_KEYBOARD_LL = 13;
         const int WM_KEYDOWN = 0x100, WM_KEYUP = 0x101, WM_SYSKEYDOWN = 0x104, WM_SYSKEYUP = 0x105;
         const uint LLKHF_INJECTED = 0x10;
-        const byte VK_LWIN = 0x5B, VK_RWIN = 0x5C, VK_MASK = 0xE8;     // 0xE8 is unassigned
+        const byte VK_LWIN = 0x5B, VK_RWIN = 0x5C, VK_MASK = 0xE8, VK_E = 0x45;     // 0xE8 is unassigned
         const uint KEYEVENTF_KEYUP = 0x2;
 
         readonly HookProc _proc;
         readonly Dispatcher _ui;
         IntPtr _hook;
-        bool _winDown, _other;
+        bool _winDown, _other, _eTaken;
 
-        /// <summary>Raised on the UI thread.</summary>
+        /// <summary>A lone press: raised on the UI thread (only while <see cref="LoneWin"/>).</summary>
         public event Action Pressed;
+        /// <summary>Win+E was taken: raised on the UI thread.</summary>
+        public event Action WinE;
+        /// <summary>Lone presses are vShell's (a Start menu module uses the Windows key); off = Windows opens its own Start menu.</summary>
+        public bool LoneWin { get; set; } = true;
+        /// <summary>Asked on each Win+E (in the hook - keep it quick, a cached answer): true = vShell takes it.</summary>
+        public Func<bool> TakeWinE { get; set; }
+
+        static void Mask()
+        {
+            // a key between Win-down and Win-up stops Windows opening its Start menu
+            keybd_event(VK_MASK, 0, 0, UIntPtr.Zero);
+            keybd_event(VK_MASK, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+        }
 
         public WinKeyHook()
         {
@@ -81,14 +96,27 @@ namespace vShell.Core
                             {
                                 bool lone = _winDown && !_other;
                                 _winDown = false;
-                                if (lone)
+                                if (lone && LoneWin)
                                 {
-                                    // a key between Win-down and Win-up stops Windows opening its Start menu
-                                    keybd_event(VK_MASK, 0, 0, UIntPtr.Zero);
-                                    keybd_event(VK_MASK, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+                                    Mask();
                                     _ui.BeginInvoke(new Action(delegate { Action h = Pressed; if (h != null) h(); }));
                                 }
                             }
+                        }
+                        else if (k.vkCode == VK_E && (_eTaken || (down && _winDown)))
+                        {
+                            // Win+E for another file manager: E (and its repeats and release) never reaches Windows, one window per press
+                            if (down && !_eTaken)
+                            {
+                                Func<bool> take = TakeWinE;
+                                if (take == null || !take()) { _other = true; return CallNextHookEx(_hook, code, wParam, lParam); }
+                                _eTaken = true;
+                                Mask();
+                                _ui.BeginInvoke(new Action(delegate { Action h = WinE; if (h != null) h(); }));
+                            }
+                            if (up) _eTaken = false;
+                            _other = true;
+                            return (IntPtr)1;
                         }
                         else if (down && _winDown) _other = true;
                     }

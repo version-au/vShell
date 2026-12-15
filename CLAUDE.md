@@ -199,5 +199,10 @@ section (`NotifySection`, `KindPick`) + `Notify.Kinds` keys + `NotifyWatch.Hook`
   (0.38.264): a module taller than the bar is wrapped in a `Viewbox`, and WPF clips an element to its box whenever rounding / MaxHeight
   leave it a fraction too small - grown launcher icons were cut flat at the Viewbox's top and left. Animated icon modules get
   `LooseViewbox`, `ModuleHost.Loose` and `TaskbarModule.GetLayoutClip` (no layout clip). A new wrapper around a module must do the same.
+- **Win+E for vXplorer** (0.38.265, V): Windows 11's December 2026 update opens File Explorer on Win+E without asking the per-user
+  `CLSID\{52205fd8-…}\shell\opennewwindow\command` that vXplorer's "Open folders with vXplorer" writes (the verb itself still works).
+  `WinECommand` reads that command (every 2 s on `_slowTimer`, `BarManager.CheckWinE`); while it's set, `WinKeyHook` swallows E with
+  the Windows key down, masks the Start menu and starts it. One hook for both jobs (`LoneWin` = a Start menu module wants lone presses):
+  a second hook would see the swallowed E as a lone press. Not while an elevated window has the keyboard (UIPI).
 - **HTTP**: one cached `HttpClient` per integration; follow https -> http redirects manually where needed (`Moonraker.GetFollow`).
 - vShell is per-monitor DPI aware; window positions are device pixels (Win32), WPF sizes are DIPs.

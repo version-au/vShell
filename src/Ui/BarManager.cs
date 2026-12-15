@@ -99,6 +99,7 @@ namespace vShell.Ui
             Tasks.Refresh();
             foreach (var p in Settings.Bars) CreateBar(p);
             UpdateGpuState();
+            _winE = WinECommand.Read();
             UpdateWinKeyHook();
 
             Tasks.Changed += OnTasksChanged;
@@ -123,6 +124,7 @@ namespace vShell.Ui
             {
                 if (Tray != null) Tray.Prune();
                 KeepDesktopLayer();
+                CheckWinE();
             });
             // Explorer shows its taskbar again now and then: hide it again within a quarter of a second (it was every 2 s, long enough
             // to see it). Cheap: two window lookups.
@@ -747,17 +749,36 @@ namespace vShell.Ui
         // =================================================================
         // Start menu / Windows key
         // =================================================================
-        /// <summary>Listen for the Windows key only while some Start menu module wants it.</summary>
+        /// <summary>Win+E's program when another file manager is set for it (vXplorer's "Open folders with vXplorer"), else null.</summary>
+        Tuple<string, string> _winE;
+
+        /// <summary>Read again every couple of seconds (vXplorer's option is switched in vXplorer); the hook follows.</summary>
+        void CheckWinE()
+        {
+            var now = WinECommand.Read();
+            bool was = _winE != null;
+            _winE = now;
+            if (was != (now != null))
+            {
+                Log.Write(now != null ? "Win+E opens " + now.Item1 + " (vShell takes the key - Windows no longer does it)" : "Win+E is File Explorer's again");
+                UpdateWinKeyHook();
+            }
+        }
+
+        /// <summary>Listen for the Windows key only while some Start menu module wants it, or Win+E is set to another file manager.</summary>
         void UpdateWinKeyHook()
         {
-            bool need = false;
+            bool lone = false;
             foreach (var m in AllStartMenus())
-                if (m.Config.UseWinKey) need = true;
+                if (m.Config.UseWinKey) lone = true;
+            bool need = lone || _winE != null;
 
             if (need && _winKey == null)
             {
                 var hook = new WinKeyHook();
                 hook.Pressed += ToggleStartMenu;
+                hook.WinE += delegate { if (!_shuttingDown) WinECommand.Open(_winE); };
+                hook.TakeWinE = delegate { return _winE != null; };
                 if (hook.Start()) _winKey = hook;
             }
             else if (!need && _winKey != null)
@@ -765,6 +786,7 @@ namespace vShell.Ui
                 _winKey.Dispose();
                 _winKey = null;
             }
+            if (_winKey != null) _winKey.LoneWin = lone;
         }
 
         /// <summary>A lone Windows-key press: close the open menu, else open the one on the monitor where the mouse is.</summary>

@@ -3,6 +3,10 @@
 Each version's section is copied into `dist\release-notes.md` by `build.cmd` - paste that into the GitHub release.
 Newest first. The heading must start with `## ` and the version number exactly as in `vShell.csproj`.
 
+## 0.38.265
+
+- Win+E opens vXplorer again when vXplorer is set to open folders (a Windows update made Win+E always open File Explorer).
+
 ## 0.38.264 · release
 
 - Animated launcher icons are no longer cut off flat at the bar's edge.
