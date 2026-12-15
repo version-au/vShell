@@ -787,7 +787,14 @@ namespace vShell.Ui
                 _winKey = null;
             }
             if (_winKey != null) _winKey.LoneWin = lone;
+
+            // vXplorer's own Win+E part (vXplorer 0.1.61, `--win-e`) stands aside while this is held: two hooks would trip each other up
+            bool taking = _winKey != null && _winE != null;
+            if (taking && _winEMark == null) _winEMark = new System.Threading.Mutex(false, "vShell.WinE");
+            else if (!taking && _winEMark != null) { _winEMark.Dispose(); _winEMark = null; }
         }
+
+        System.Threading.Mutex _winEMark;
 
         /// <summary>A lone Windows-key press: close the open menu, else open the one on the monitor where the mouse is.</summary>
         void ToggleStartMenu()

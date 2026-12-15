@@ -203,6 +203,7 @@ section (`NotifySection`, `KindPick`) + `Notify.Kinds` keys + `NotifyWatch.Hook`
   `CLSID\{52205fd8-…}\shell\opennewwindow\command` that vXplorer's "Open folders with vXplorer" writes (the verb itself still works).
   `WinECommand` reads that command (every 2 s on `_slowTimer`, `BarManager.CheckWinE`); while it's set, `WinKeyHook` swallows E with
   the Windows key down, masks the Start menu and starts it. One hook for both jobs (`LoneWin` = a Start menu module wants lone presses):
-  a second hook would see the swallowed E as a lone press. Not while an elevated window has the keyboard (UIPI).
+  a second hook would see the swallowed E as a lone press. Not while an elevated window has the keyboard (UIPI). While taking it,
+  vShell holds the `vShell.WinE` mutex: vXplorer 0.1.61's own background Win+E part (`vXplorer.exe --win-e`) stands aside then.
 - **HTTP**: one cached `HttpClient` per integration; follow https -> http redirects manually where needed (`Moonraker.GetFollow`).
 - vShell is per-monitor DPI aware; window positions are device pixels (Win32), WPF sizes are DIPs.
