@@ -195,6 +195,9 @@ section (`NotifySection`, `KindPick`) + `Notify.Kinds` keys + `NotifyWatch.Hook`
   behind a full-screen app only when that app's window covers the bar itself (`SetFullScreen` / `CoveredBy`: `Under` = a full-screen
   app is in front, `Behind` = the z-order; borderless games call themselves full screen but stop at a reserved bar), and each run of
   icons is kept inside the window's room (`DockFx.MinX` / `MaxX`, `Runs`). Don't test with Task Manager's Always on top: it is a
-  Windows band above every app's topmost windows - nothing can draw over it.
+  Windows band above every app's topmost windows - nothing can draw over it. **The cut-off at the bar's edge was a layout clip**
+  (0.38.264): a module taller than the bar is wrapped in a `Viewbox`, and WPF clips an element to its box whenever rounding / MaxHeight
+  leave it a fraction too small - grown launcher icons were cut flat at the Viewbox's top and left. Animated icon modules get
+  `LooseViewbox`, `ModuleHost.Loose` and `TaskbarModule.GetLayoutClip` (no layout clip). A new wrapper around a module must do the same.
 - **HTTP**: one cached `HttpClient` per integration; follow https -> http redirects manually where needed (`Moonraker.GetFollow`).
 - vShell is per-monitor DPI aware; window positions are device pixels (Win32), WPF sizes are DIPs.

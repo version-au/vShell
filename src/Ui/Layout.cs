@@ -78,6 +78,25 @@ namespace vShell.Ui
         }
 
         public bool FixedSpacer { get { return Kind == HostKind.Spacer && Config.SpacerWidth > 0; } }
+
+        /// <summary>Its icons animate (grow / lift / bounce past the bar): never cut at its own box, which WPF does when layout rounding
+        /// leaves it a fraction smaller than its content.</summary>
+        public bool Loose;
+
+        protected override Geometry GetLayoutClip(Size layoutSlotSize)
+        {
+            return Loose ? null : base.GetLayoutClip(layoutSlotSize);
+        }
+    }
+
+    /// <summary>
+    /// The Viewbox that shrinks a module taller than the bar - but never cutting what is drawn outside it. A plain Viewbox clips its
+    /// content to its box whenever WPF thinks it doesn't quite fit (a fraction of a pixel of rounding, or the MaxHeight), and the
+    /// launcher's grown icons were cut off flat at the bar's edge (0.38.265, a user's screenshot over a game).
+    /// </summary>
+    public sealed class LooseViewbox : Viewbox
+    {
+        protected override Geometry GetLayoutClip(Size layoutSlotSize) { return null; }
     }
 
     /// <summary>

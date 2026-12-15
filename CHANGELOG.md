@@ -5,6 +5,7 @@ Newest first. The heading must start with `## ` and the version number exactly a
 
 ## 0.38.264
 
+- Animated launcher icons are no longer cut off flat at the bar's edge.
 - With icon animations on, the Start menu, launcher menus, other popups and window previews sit right against the bar again, not the height of a grown icon away.
 
 ## 0.38.263 · release

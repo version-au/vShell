@@ -715,13 +715,19 @@ namespace vShell.Ui
                 // Never taller than the bar: a module that needs more room (two lines of text in a slim bar style, a big icon) is
                 // shrunk evenly to fit instead of being cut off. Nothing changes when it fits. (Not the taskbar / tray, which size
                 // themselves to the bar, nor spacers.)
+                // icons that animate reach past the bar: neither the Viewbox nor the module's box may cut them
+                bool loose = _fx != null && DockFx.IconsOnly(cfg) && DockFx.Wanted(cfg);
                 if (cfg.Type != ModuleTypes.Taskbar && cfg.Type != ModuleTypes.Tray && kind != HostKind.Spacer)
-                    el = new Viewbox
-                    {
-                        Child = el, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly,
-                        MaxHeight = Math.Max(16, Placement.BarHeight - 2), VerticalAlignment = VerticalAlignment.Center
-                    };
-                var hostEl = new ModuleHost(cfg, el, kind);
+                {
+                    Viewbox vb = loose ? new LooseViewbox() : new Viewbox();
+                    vb.Child = el;
+                    vb.Stretch = Stretch.Uniform;
+                    vb.StretchDirection = StretchDirection.DownOnly;
+                    vb.MaxHeight = Math.Max(16, Placement.BarHeight - 2);
+                    vb.VerticalAlignment = VerticalAlignment.Center;
+                    el = vb;
+                }
+                var hostEl = new ModuleHost(cfg, el, kind) { Loose = loose };
                 hostEl.AllowDrop = true;
                 _panel.Children.Add(hostEl);
             }

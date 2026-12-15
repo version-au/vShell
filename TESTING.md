@@ -18,6 +18,8 @@ Setup: a bar with an icons-only taskbar or launcher and Magnify (big, e.g. 200 %
 3. Hover a taskbar icon until its window previews open: they sit just over the bar, not over the magnified icon. Move along the icons: the previews stay at the same height.
 4. A tray balloon (an app's notification from the tray) on that bar: next to the bar, not above the room.
 5. Animations off: every popup is where it was before.
+6. Launcher (icons only, a separator before it) with Magnify 200 % on a bottom bar, then a top bar: hover the first icon - it and its hover box grow past the bar's edge and past the launcher's left end, nothing is cut off flat. Same over a game or a full-screen window brought up with the Windows key.
+7. A bar with a graph or text module that is too tall for a slim bar: it is still shrunk to fit and cut at the bar as before (only animated icon modules draw past their box).
 
 ## 0.38.263 - borderless games, and the end icon staying on screen
 Setup: a bar that reserves window space, with an icons-only taskbar or launcher and Magnify (and Lift / Glow) on.

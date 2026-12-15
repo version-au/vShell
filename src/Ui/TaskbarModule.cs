@@ -512,6 +512,13 @@ namespace vShell.Ui
         /// <summary>The pins this taskbar shows: the shared ones ("Same pins on every taskbar") or its own.</summary>
         public List<PinnedApp> Pins { get { return _cfg.TaskSyncPins ? _mgr.Settings.SharedPins : _cfg.Pins; } }
         public DockFx Fx { get { return _bar.Fx; } }
+
+        /// <summary>With animated icons the taskbar's box never cuts them (WPF clips it when rounding leaves it a fraction too small).</summary>
+        protected override Geometry GetLayoutClip(Size layoutSlotSize)
+        {
+            if (_bar != null && _bar.Fx != null && DockFx.IconsOnly(_cfg) && DockFx.Wanted(_cfg)) return null;
+            return base.GetLayoutClip(layoutSlotSize);
+        }
         /// <summary>The moving active line / highlight (null = each button draws its own, as before).</summary>
         public TaskSlide Slide { get { return _slide; } }
         readonly TaskSlide _slide;
