@@ -3,7 +3,7 @@
 Each version's section is copied into `dist\release-notes.md` by `build.cmd` - paste that into the GitHub release.
 Newest first. The heading must start with `## ` and the version number exactly as in `vShell.csproj`.
 
-## 0.38.264
+## 0.38.264 · release
 
 - Animated launcher icons are no longer cut off flat at the bar's edge.
 - With icon animations on, the Start menu, launcher menus, other popups and window previews sit right against the bar again, not the height of a grown icon away.
