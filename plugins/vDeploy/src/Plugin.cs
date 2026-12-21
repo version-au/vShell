@@ -95,14 +95,22 @@ namespace VDeploy
         {
             if (Poll != null) { Poll.Stop(); Poll.Dispose(); Poll = null; }
             Latest = new VdSnapshot();
+            _seen = null; _themeSent = null; _configuredFor = null;
         }
+
+        static string _configuredFor;
 
         static void OnSettings(BarSettings s)
         {
             _settings = s;
             if (Poll == null) return;
             VdSettings c = VdSettings.Of(s);
-            if (!c.Configured) { Latest = new VdSnapshot(); _seen = null; return; }
+            if (!c.Configured) { Latest = new VdSnapshot(); _seen = null; _configuredFor = null; return; }
+            // another server (its address or key changed): start over - nothing from the old one is shown or carried on, its events
+            // aren't mistaken for news, and the colours are sent to the new one
+            string id = c.Url + "|" + c.Key;
+            if (_configuredFor != null && _configuredFor != id) { Latest = new VdSnapshot(); _seen = null; _themeSent = null; }
+            _configuredFor = id;
             if (!Poll.Running) Poll.Start();
             else Poll.PollNow();
             SendTheme(false);

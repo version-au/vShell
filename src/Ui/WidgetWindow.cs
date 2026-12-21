@@ -947,10 +947,11 @@ namespace vShell.Ui
             // draws everything as it is. Only the 1-second tick is held back - a settings change (addSample false) always draws.
             bool quiet = addSample && !Dragging && !_resizing && (!IsVisible || _away || ModuleVisibility.Covered(this));
             _unseen = quiet;
-            foreach (var m in _metricMods) { m.Quiet = quiet; try { m.Update(st, Mgr.Gpu, addSample); } finally { m.Quiet = false; } }
-            foreach (var m in _sensorMods) { m.Quiet = quiet; try { m.Update(addSample); } finally { m.Quiet = false; } }
-            foreach (var m in _infoMods) { m.Quiet = quiet; try { m.Update(addSample); } finally { m.Quiet = false; } }
-            if (!quiet) foreach (var m in _tileMods) m.Update();
+            // each on its own: one that throws doesn't stop the ones after it
+            foreach (var m in _metricMods) { m.Quiet = quiet; try { m.Update(st, Mgr.Gpu, addSample); } catch (Exception ex) { BarManager.ModuleFailed(m, ex); } finally { m.Quiet = false; } }
+            foreach (var m in _sensorMods) { m.Quiet = quiet; try { m.Update(addSample); } catch (Exception ex) { BarManager.ModuleFailed(m, ex); } finally { m.Quiet = false; } }
+            foreach (var m in _infoMods) { m.Quiet = quiet; try { m.Update(addSample); } catch (Exception ex) { BarManager.ModuleFailed(m, ex); } finally { m.Quiet = false; } }
+            if (!quiet) foreach (var m in _tileMods) { try { m.Update(); } catch (Exception ex) { BarManager.ModuleFailed(m, ex); } }
         }
 
         // =================================================================

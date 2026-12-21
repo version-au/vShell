@@ -816,11 +816,12 @@ namespace vShell.Ui
 
         public void UpdateStats(SystemStats st, bool addSample)
         {
-            foreach (var m in _metricMods) m.Update(st, _mgr.Gpu, addSample);
-            foreach (var m in _sensorMods) m.Update(addSample);
-            foreach (var m in _infoMods) m.Update(addSample);
-            foreach (var m in _tileMods) m.Update();
-            CheckPlace();
+            // each on its own: one that throws doesn't stop the ones after it
+            foreach (var m in _metricMods) { try { m.Update(st, _mgr.Gpu, addSample); } catch (Exception ex) { BarManager.ModuleFailed(m, ex); } }
+            foreach (var m in _sensorMods) { try { m.Update(addSample); } catch (Exception ex) { BarManager.ModuleFailed(m, ex); } }
+            foreach (var m in _infoMods) { try { m.Update(addSample); } catch (Exception ex) { BarManager.ModuleFailed(m, ex); } }
+            foreach (var m in _tileMods) { try { m.Update(); } catch (Exception ex) { BarManager.ModuleFailed(m, ex); } }
+            try { CheckPlace(); } catch (Exception ex) { BarManager.ModuleFailed(this, ex); }
             // A bar as wide as its modules: text width can change a little. Placing it measures the whole bar twice (once with all the
             // room in the world, once for real), so that isn't done every second any more: after this tick's own layout the modules'
             // sizes are compared with last time, and only a change places the bar. Every tenth second it is done anyway - a module

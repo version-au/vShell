@@ -203,6 +203,14 @@ namespace vShell.Core
             Task.Delay(10000).ContinueWith(delegate { _saveQueued = false; Save(); });
         }
 
+        /// <summary>vShell is closing: what was learned and not written yet (saves are spaced 10 s apart) is written now.</summary>
+        internal static void Flush()
+        {
+            bool unsaved;
+            lock (Gate) unsaved = _facts != null && _changed > _saved;
+            if (unsaved) Save();
+        }
+
         static void Save()
         {
             try
@@ -210,12 +218,17 @@ namespace vShell.Core
                 string json;
                 lock (Gate)
                 {
+                    if (_facts == null) return;
                     _saved = DateTime.UtcNow;
                     _facts.RemoveAll(f => DateTime.UtcNow - f.Seen > TimeSpan.FromDays(30));
                     json = JsonSerializer.Serialize(_facts);
                 }
                 Directory.CreateDirectory(BarSettings.ConfigDir);
-                File.WriteAllText(FilePath, json);
+                // through a temp file: stopped half-way, the file is the old one or the new one, never a cut-off one
+                string tmp = FilePath + ".tmp";
+                File.WriteAllText(tmp, json);
+                if (File.Exists(FilePath)) File.Replace(tmp, FilePath, null);
+                else File.Move(tmp, FilePath);
             }
             catch (Exception ex) { Log.Write("Notifications (names) save: " + ex.Message); }
         }

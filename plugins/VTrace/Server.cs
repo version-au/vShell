@@ -437,7 +437,10 @@ namespace VShellVTrace
             if (Poll != null) { Poll.Stop(); Poll.Dispose(); Poll = null; }
             Latest = new VtSnapshot();
             _uptime = new UpSnapshot();
+            _seen = null; _themeSent = null; _configuredFor = null;
         }
+
+        static string _configuredFor;
 
         public static void OnSettings(BarSettings s)
         {
@@ -445,7 +448,12 @@ namespace VShellVTrace
             _changesKey = null;      // it may be another server now: read its changes afresh
             if (Poll == null) return;
             _uptime = new UpSnapshot();
-            if (!VtSettings.Of(s).Configured) { if (Poll.Running) Poll.Stop(); Latest = new VtSnapshot(); _seen = null; return; }
+            VtSettings c = VtSettings.Of(s);
+            if (!c.Configured) { if (Poll.Running) Poll.Stop(); Latest = new VtSnapshot(); _seen = null; _configuredFor = null; return; }
+            // another server (its address or key changed): start over - its events aren't mistaken for news, the colours go to the new one
+            string id = c.Url + "|" + c.Key;
+            if (_configuredFor != null && _configuredFor != id) { Latest = new VtSnapshot(); _seen = null; _themeSent = null; }
+            _configuredFor = id;
             if (!Poll.Running) Poll.Start(); else Poll.PollNow();
             SendTheme(false);
         }

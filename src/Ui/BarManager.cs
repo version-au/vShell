@@ -117,8 +117,8 @@ namespace vShell.Ui
             _statsTimer = MakeTimer(1000, delegate
             {
                 Stats.Update();
-                foreach (var b in _bars.ToArray()) b.UpdateStats(Stats, true);
-                foreach (var w in _widgets.ToArray()) w.UpdateStats(Stats, true);
+                foreach (var b in _bars.ToArray()) { try { b.UpdateStats(Stats, true); } catch (Exception ex) { ModuleFailed(b, ex); } }
+                foreach (var w in _widgets.ToArray()) { try { w.UpdateStats(Stats, true); } catch (Exception ex) { ModuleFailed(w, ex); } }
             });
             _slowTimer = MakeTimer(2000, delegate
             {
@@ -407,6 +407,21 @@ namespace vShell.Ui
             const long WS_EX_LAYERED = 0x80000, WS_EX_TRANSPARENT = 0x20;
             if ((ex & WS_EX_LAYERED) != 0 && ((ex & WS_EX_TRANSPARENT) != 0 || (ex & Native.WS_EX_NOACTIVATE) != 0)) return false;   // click-through overlays
             return true;
+        }
+
+        static readonly Dictionary<string, DateTime> _failedSaid = new Dictionary<string, DateTime>();
+
+        /// <summary>
+        /// A module threw in the one-second tick: it is logged (each sort of module at most once a minute) and the tick goes on - before,
+        /// the first one to throw stopped every module after it, on every bar and widget, every second.
+        /// </summary>
+        internal static void ModuleFailed(object module, Exception ex)
+        {
+            string what = module != null ? module.GetType().Name : "A module";
+            DateTime last;
+            if (_failedSaid.TryGetValue(what, out last) && DateTime.UtcNow - last < TimeSpan.FromMinutes(1)) return;
+            _failedSaid[what] = DateTime.UtcNow;
+            Log.Write(what + " failed while updating (the others go on): " + ex);
         }
 
         static DispatcherTimer MakeTimer(int ms, Action tick)
@@ -1280,6 +1295,9 @@ namespace vShell.Ui
 
                 Settings.Save();
                 step("saving settings");
+                // the notification history is saved two seconds after a change: what's still waiting is written now
+                try { Notify.Flush(); } catch (Exception ex) { Log.Write("Shutdown: notifications - " + ex.Message); }
+                step("saving notifications");
                 if (_myTray != null) { _myTray.Dispose(); _myTray = null; }
                 CloseOpenPopup();
                 if (_winKey != null) { _winKey.Dispose(); _winKey = null; }

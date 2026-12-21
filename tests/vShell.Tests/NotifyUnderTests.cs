@@ -171,6 +171,24 @@ namespace vShell.Tests
         }
 
         [Fact]
+        public void Closing_writes_what_the_delayed_save_still_held()
+        {
+            Start();
+            string file = System.IO.Path.Combine(BarSettings.ConfigDir, "notifications.json");
+            string names = System.IO.Path.Combine(BarSettings.ConfigDir, "notify-names.json");
+            Notify.Post("Proxmox", "Node box is offline", "", "", NotifyLevel.Alert, NotifyAbout.Down(Box, BoxIp));
+            Assert.False(System.IO.File.Exists(file));              // the save waits two seconds
+            Notify.Flush();
+            Assert.Contains("Node box is offline", System.IO.File.ReadAllText(file));
+            Assert.Contains(BoxIp, System.IO.File.ReadAllText(names));
+            Assert.False(System.IO.File.Exists(names + ".tmp"));
+            // nothing new: nothing written again
+            System.IO.File.Delete(file);
+            Notify.Flush();
+            Assert.False(System.IO.File.Exists(file));
+        }
+
+        [Fact]
         public void What_is_under_an_outage_is_kept_in_the_history_file()
         {
             Start();

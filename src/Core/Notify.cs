@@ -111,7 +111,7 @@ namespace vShell.Core
         /// <summary>Tests only: forget everything in memory, so the next use reads the (test's) folder again.</summary>
         internal static void ResetForTests()
         {
-            lock (Gate) { _history = null; Held.Clear(); _nextId = 1; if (_saveTimer != null) _saveTimer.Change(Timeout.Infinite, Timeout.Infinite); }
+            lock (Gate) { _history = null; Held.Clear(); _nextId = 1; _unsaved = false; if (_saveTimer != null) _saveTimer.Change(Timeout.Infinite, Timeout.Infinite); }
             _s = null; Show = null; Changed = null; Updated = null; Gone = null; FullScreenNow = null;
             NotifyNames.ResetForTests();
         }
@@ -163,7 +163,26 @@ namespace vShell.Core
             {
                 if (_saveTimer == null) _saveTimer = new Timer(delegate { Save(); }, null, Timeout.Infinite, Timeout.Infinite);
                 _saveTimer.Change(2000, Timeout.Infinite);
+                _unsaved = true;
             }
+        }
+
+        static bool _unsaved;
+
+        /// <summary>
+        /// vShell is closing: what changed in the last two seconds (a notification, one marked read) is written now instead of being
+        /// lost with the timer that would have saved it, and the names learned too.
+        /// </summary>
+        public static void Flush()
+        {
+            bool unsaved;
+            lock (Gate)
+            {
+                unsaved = _unsaved && _history != null;
+                if (_saveTimer != null) _saveTimer.Change(Timeout.Infinite, Timeout.Infinite);
+            }
+            if (unsaved) Save();
+            NotifyNames.Flush();
         }
 
         static void Save()
@@ -171,7 +190,7 @@ namespace vShell.Core
             try
             {
                 string json;
-                lock (Gate) json = JsonSerializer.Serialize(_history);
+                lock (Gate) { json = JsonSerializer.Serialize(_history); _unsaved = false; }
                 Directory.CreateDirectory(BarSettings.ConfigDir);
                 string tmp = FilePath + ".tmp";
                 File.WriteAllText(tmp, json);

@@ -11,6 +11,16 @@ Build with build.cmd, run dist\vShell.exe. Your existing settings are migrated: 
 7. **Temperatures** - CPU/Memory/GPU module -> "Show temperature". NVIDIA GPU works without HWiNFO; CPU/RAM need HWiNFO (see README "HWiNFO and temperatures").
 8. **HWiNFO sensor module** - add "HWiNFO sensor", pick a reading, try Style = Line with a range (e.g. 30 to 95 for a temperature).
 
+## 0.38.267 - a failing module, a changed server, notifications saved on exit
+
+Automatic: `dotnet test tests\vShell.Tests` (145; new: closing writes the notification history and the learned names). The rest below has not been run.
+
+1. Everything updates as before: clocks, CPU / memory / sensor modules, download speeds, tiles - on bars and in widgets. (If a module ever fails while updating, vshell.log says "<its name> failed while updating (the others go on): …" at most once a minute, and the other modules keep going. Before, all of them stopped.)
+2. vDeploy / vPatch / vProxy / vMediarr / vTrace plugin › change the address (or key) to another server of the same app: the module empties and fills from the new one, no burst of old notifications from it, and the new server's pages take vShell's colours within a few seconds. Changing it back: the same.
+3. Remove one of those plugins and add it again: nothing old is replayed as notifications.
+4. Get a notification (or mark one read), then exit vShell within two seconds (tray › Exit): after starting again the history has it / it is still read. Before, that last change was lost.
+5. %APPDATA%\vShell has no notify-names.json.tmp or notifications.json.tmp left after an exit.
+
 ## 0.38.266 - what runs on a machine goes under it, find box in Settings, tests, old terminal settings
 
 Automatic: `dotnet test tests\vShell.Tests` (144: settings clean-up and old settings, backups and recovery, notifications - joining and what goes under a machine, settings bags, the run box, redirects / file names / container names). The find box and the drawing of the lines under a machine have no automatic test and have not been run yet - the steps below are their first test.

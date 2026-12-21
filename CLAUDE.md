@@ -242,6 +242,9 @@ section (`NotifySection`, `KindPick`) + `Notify.Kinds` keys + `NotifyWatch.Hook`
   placed from `CheckContent` (the modules' sizes after layout) instead of every second, every 10th second regardless;
   `media-session.starting` counts tries (off after 2, for a week); `scripts\plugins.ps1` rebuilds an unchanged but unsigned plugin
   when the build signs; Proxmox / UniFi `IgnoreCert` defaults off and is pinned to true once for a connection that existed. Still
-  open from that review (not asked for): modules throwing in the 1 s tick, UI-thread file / wallpaper work, vDeploy / vPatch / vProxy
-  not starting over on a new address, Notify's save on exit, `TaskbarModule._iconRetry`, endless 401 retries, build.cmd upload checks.
+  0.38.267: each module's 1 s update is caught on its own (`BarManager.ModuleFailed`, logged once a minute per sort); vDeploy /
+  vPatch / vProxy / vMediarr / vTrace start over when Url or Key changes (`_configuredFor`, as vEncode's); `Notify.Flush` at shutdown
+  (the 2 s delayed save, and `NotifyNames` through a temp file). Still open from that review (not asked for): UI-thread file /
+  wallpaper work, the first LHM read, TaskList's icon waits, no UI-stall watchdog, a failed settings save only logged,
+  `TaskbarModule._iconRetry`, endless 401 retries, build.cmd upload checks, log windows outliving their plugin.
 - vShell is per-monitor DPI aware; window positions are device pixels (Win32), WPF sizes are DIPs.

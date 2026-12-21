@@ -96,15 +96,23 @@ namespace VMediarr
         {
             if (Poll != null) { Poll.Stop(); Poll.Dispose(); Poll = null; }
             Latest = new VmSnapshot();
-            _themeSent = null;
+            _themeSent = null; _seen = null; _configuredFor = null;
             lock (Discover) Discover.Clear();
         }
+
+        static string _configuredFor;
 
         static void OnSettings(BarSettings s)
         {
             _settings = s;
             if (Poll == null) return;
-            if (!VmSettings.Of(s).Configured) { Latest = new VmSnapshot(); _seen = null; return; }
+            VmSettings c = VmSettings.Of(s);
+            if (!c.Configured) { Latest = new VmSnapshot(); _seen = null; _configuredFor = null; return; }
+            // another server (its address or key changed): start over - nothing from the old one is shown or carried on, its events
+            // aren't mistaken for news, and the colours are sent to the new one
+            string id = c.Url + "|" + c.Key;
+            if (_configuredFor != null && _configuredFor != id) { Latest = new VmSnapshot(); _seen = null; _themeSent = null; lock (Discover) Discover.Clear(); }
+            _configuredFor = id;
             if (!Poll.Running) Poll.Start();
             else Poll.PollNow();
             SendTheme(false);       // a theme change in vShell comes here too
