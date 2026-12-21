@@ -3,7 +3,7 @@
 Each version's section is copied into `dist\release-notes.md` by `build.cmd` - paste that into the GitHub release.
 Newest first. The heading must start with `## ` and the version number exactly as in `vShell.csproj`.
 
-## 0.38.266
+## 0.38.266 · pre-release
 
 - While a machine is down, what runs on it (Docker stacks, LXCs, VMs, websites) goes under its notification ("nuc01 is down · 9 things with it") instead of notifying one by one. Settings › Notifications › The same thing, once.
 - Proxmox, vDeploy 2.2.0 and vProxy 1.4.0 plugins tell vShell what runs on which machine.
