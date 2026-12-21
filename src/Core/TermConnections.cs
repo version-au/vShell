@@ -6,8 +6,7 @@ using System.Text.Json;
 namespace vShell.Core
 {
     /// <summary>
-    /// A saved SSH connection. The terminal is vTerm now (0.38.194): vTerm keeps the saved connections. vShell's settings still carry the
-    /// ones saved before (TermConnections), which vTerm brings over the first time it starts.
+    /// A saved SSH connection. The terminal is vTerm now (0.38.194): vTerm keeps the saved connections, vShell only reads them.
     /// </summary>
     public sealed class TermConnection
     {
@@ -43,14 +42,14 @@ namespace vShell.Core
         }
     }
 
-    /// <summary>The saved SSH connections, as vTerm has them (its settings.json) - vShell's own older list until vTerm has started once.</summary>
+    /// <summary>The saved SSH connections, as vTerm has them (its settings.json).</summary>
     public static class TermSsh
     {
         static List<TermConnection> _last;
 
         /// <summary>
-        /// Every saved connection: vTerm's (vSuite.Core's VTermConnections reads its file, again when it changes - shared with vPad), else
-        /// the ones in vShell's settings.
+        /// Every saved connection: vTerm's (vSuite.Core's VTermConnections reads its file, again when it changes - shared with vPad).
+        /// None until vTerm has started once.
         /// </summary>
         public static List<TermConnection> All(BarSettings s)
         {
@@ -69,7 +68,7 @@ namespace vShell.Core
                 }
             }
             catch (Exception ex) { Log.Write("vTerm's connections: " + ex.Message); if (_last != null) return _last; }
-            return s != null && s.TermConnections != null ? s.TermConnections : new List<TermConnection>();
+            return new List<TermConnection>();
         }
 
         /// <summary>A connection for this host already saved (by host / name, case-insensitive), or null.</summary>

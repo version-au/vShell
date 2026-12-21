@@ -406,11 +406,6 @@ namespace vShell.Core
         public bool TermHideButton { get; set; } = false;
         /// <summary>Terminal on a bar: drop down flush from the bar, as wide as the bar (off = centred, at TermWidth).</summary>
         public bool TermAttach { get; set; } = true;
-        /// <summary>Terminal in a widget: the terminal itself in the widget (off = a button that opens the drop-down).</summary>
-        public bool TermInWidget { get; set; } = true;
-        /// <summary>Terminal in a widget: its size (DIPs).</summary>
-        public int TermWidgetHeight { get; set; } = 600;
-        public int TermWidgetWidth { get; set; } = 700;
         /// <summary>This module's popup (menu, list, calendar, run box drop-down ...) gets the bar's / widget's background effect (blur /
         /// frosted) when that is on. Off = the popup's plain background, as before.</summary>
         public bool PopupBackdrop { get; set; } = true;
@@ -659,8 +654,6 @@ namespace vShell.Core
             if (TermProfile == null) TermProfile = "";
             TermWidth = Math.Max(20, Math.Min(100, TermWidth));
             TermHeight = Math.Max(15, Math.Min(95, TermHeight));
-            TermWidgetHeight = Math.Max(120, Math.Min(2000, TermWidgetHeight));
-            TermWidgetWidth = Math.Max(240, Math.Min(3000, TermWidgetWidth));
             NetInterface = (NetInterface ?? "").Trim();
             TileWidth = TileWidth < 40 ? 0 : Math.Min(1200, TileWidth);
             if (Array.IndexOf(ModuleTypes.NoteKinds, NoteKind) < 0) NoteKind = "Note";

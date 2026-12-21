@@ -101,6 +101,14 @@ namespace vShell.Core
 
         public static void Configure(BarSettings s) { _s = s; Load(); NotifyNames.Configure(s); }
 
+        /// <summary>Tests only: forget everything in memory, so the next use reads the (test's) folder again.</summary>
+        internal static void ResetForTests()
+        {
+            lock (Gate) { _history = null; Held.Clear(); _nextId = 1; if (_saveTimer != null) _saveTimer.Change(Timeout.Infinite, Timeout.Infinite); }
+            _s = null; Show = null; Changed = null; Updated = null; FullScreenNow = null;
+            NotifyNames.ResetForTests();
+        }
+
         /// <summary>The sorts of notification whose kind can be picked on the Notifications page: key, and the kind they have by default.</summary>
         [PluginApi] public static readonly Dictionary<string, NotifyLevel> Kinds = new Dictionary<string, NotifyLevel>
         {
@@ -474,7 +482,7 @@ namespace vShell.Core
             t = TimeSpan.Zero;
             text = (text ?? "").Trim();
             DateTime d;
-            string[] formats = { "H:mm", "HH:mm", "h:mm tt", "h:mmtt", "htt", "h tt", "H" };
+            string[] formats = { "H:mm", "HH:mm", "h:mm tt", "h:mmtt", "htt", "h tt", "%H" };      // "%H": a lone H is a standard format and throws
             if (DateTime.TryParseExact(text, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out d)) { t = d.TimeOfDay; return true; }
             return false;
         }

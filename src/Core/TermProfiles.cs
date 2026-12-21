@@ -39,30 +39,5 @@ namespace vShell.Core
             catch { }
             return null;
         }
-
-        /// <summary>The list as text, one per line: "Name | command line | start folder" (the folder is optional).</summary>
-        public static string ToText(List<TermProfile> list)
-        {
-            var sb = new System.Text.StringBuilder();
-            foreach (TermProfile p in list)
-                sb.Append(p.Name).Append(" | ").Append(p.Command).Append(string.IsNullOrWhiteSpace(p.Folder) ? "" : " | " + p.Folder).Append("\r\n");
-            return sb.ToString();
-        }
-
-        /// <summary>Read the text form back; lines without a command are skipped.</summary>
-        public static List<TermProfile> FromText(string text)
-        {
-            var l = new List<TermProfile>();
-            foreach (string raw in (text ?? "").Replace("\r", "").Split('\n'))
-            {
-                string line = raw.Trim();
-                if (line.Length == 0 || line.StartsWith("#")) continue;
-                string[] p = line.Split('|');
-                string name = p[0].Trim(), cmd = p.Length >= 2 ? p[1].Trim() : p[0].Trim(), folder = p.Length >= 3 ? p[2].Trim() : "";
-                if (cmd.Length == 0) continue;
-                l.Add(new TermProfile { Name = name.Length > 0 ? name : cmd, Command = cmd, Folder = folder });
-            }
-            return l;
-        }
     }
 }

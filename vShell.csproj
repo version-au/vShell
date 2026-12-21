@@ -13,7 +13,7 @@
     <StartupObject>vShell.Program</StartupObject>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>vshell.ico</ApplicationIcon>
-    <Version>0.38.265</Version>
+    <Version>0.38.266</Version>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
@@ -38,6 +38,11 @@
     <EmbeddedResource Remove="vSuite.Core\**" />
     <Resource Remove="vSuite.Core\**" />
     <!-- first-party plugins are built for one exact vShell version, so they may use vShell's internal classes -->
+    <!-- the tests (tests\vShell.Tests, "dotnet test tests\vShell.Tests"): a project of their own, never in a release -->
+    <Compile Remove="tests\**" />
+    <None Remove="tests\**" />
+    <Page Remove="tests\**" />
+    <InternalsVisibleTo Include="vShell.Tests" />
   </ItemGroup>
 
   <ItemGroup>

@@ -156,24 +156,8 @@ namespace vShell.Core
         // ---- run box (shared by every run box) -------------------------------------
         /// <summary>!bang commands: keyword (without the !), name and a URL with {q} where the search goes.</summary>
         public List<RunBang> RunBangs { get; set; }
-        // ---- the terminal before vTerm (0.38.194): kept so vTerm can bring them over the first time it starts ----
-        /// <summary>Terminal profiles (null = the ones this PC has: PowerShell, Command Prompt, WSL ...).</summary>
-        public List<TermProfile> TermProfiles { get; set; }
-        /// <summary>Terminal text: font (empty = Cascadia Mono, then Consolas) and size.</summary>
-        public string TermFont { get; set; } = "";
-        public int TermFontSize { get; set; } = 13;
-        /// <summary>Terminal colours: "Theme" (from the vShell theme) or a named scheme (vTerm's).</summary>
-        public string TermColors { get; set; } = "Theme";
-        /// <summary>Terminal: the text area is see-through (the card's blur / theme colour shows); off = the theme colour, solid.</summary>
-        public bool TermSeeThrough { get; set; } = true;
-        /// <summary>Terminal: saved SSH connections (shared by every terminal).</summary>
-        public List<TermConnection> TermConnections { get; set; } = new List<TermConnection>();
-        /// <summary>Terminal: the side panel (connections / files) is open.</summary>
-        public bool TermPanelOpen { get; set; } = true;
-        /// <summary>Terminal: where a popped-out tab's window was last ("x,y,w,h" in screen pixels; "" = centred on the monitor).</summary>
-        public string TermPopRect { get; set; } = "";
-        /// <summary>Terminal: popped-out windows are kept on top of other windows.</summary>
-        public bool TermPopTopmost { get; set; }
+        // The terminal before vTerm (0.38.194) kept its settings here (TermProfiles, TermConnections ...). vShell doesn't read them any
+        // more (0.38.266); they ride along untouched in Old until vTerm has started once and brought them over - see KeepForVTerm.
         /// <summary>Where a plain search goes: "Google", "DuckDuckGo", "Bing", "Custom" (RunCustomEngine) or "None" (then only apps / paths / commands).</summary>
         public string RunEngine { get; set; } = "Google";
         /// <summary>The "Custom" search engine's address with {q} for the search (e.g. a SearXNG server).</summary>
@@ -204,7 +188,7 @@ namespace vShell.Core
 
         /// <summary>The plugin integrations' own settings, by plugin id ("komodo") - see SettingsBag. Use Integration(id).</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, SettingsBag> Integrations { get; set; }
-        /// <summary>Settings this version doesn't have any more (an integration's before it went into a plugin): moved into Integrations on load, then dropped.</summary>
+        /// <summary>Settings this version doesn't have any more (an integration's before it went into a plugin): moved into Integrations on load, then dropped (but see KeepForVTerm).</summary>
         [JsonExtensionData] public Dictionary<string, JsonElement> Old { get; set; }
 
         /// <summary>A plugin integration's settings (made empty the first time).</summary>
@@ -341,7 +325,13 @@ namespace vShell.Core
         // ------------------------------------------------------------------
         [PluginApi] public static string ConfigDir
         {
-            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "vShell"); }
+            get
+            {
+                // VSHELL_DATA_DIR: another folder for tests (the log already follows it), so they never touch your own settings
+                string over = Environment.GetEnvironmentVariable("VSHELL_DATA_DIR");
+                if (!string.IsNullOrWhiteSpace(over)) return over;
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "vShell");
+            }
         }
         public static string ConfigPath { get { return Path.Combine(ConfigDir, "settings.json"); } }
         public static string LogPath { get { return Path.Combine(ConfigDir, "vshell.log"); } }
@@ -356,7 +346,8 @@ namespace vShell.Core
             {
                 // renamed from SharpBarWin: carry the old settings over once
                 string old = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SharpBarWin", "settings.json");
-                if (!File.Exists(ConfigPath) && File.Exists(old))
+                bool own = string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VSHELL_DATA_DIR"));      // not into a test's folder
+                if (own && !File.Exists(ConfigPath) && File.Exists(old))
                 {
                     Directory.CreateDirectory(ConfigDir);
                     File.Copy(old, ConfigPath);
@@ -435,6 +426,31 @@ namespace vShell.Core
             catch (Exception ex) { Log.Write("Settings save failed: " + ex.Message); }
         }
 
+        /// <summary>The old terminal's settings, by their names in settings.json: what vTerm reads the first time it starts.</summary>
+        internal static readonly string[] OldTerminal =
+            { "TermProfiles", "TermFont", "TermFontSize", "TermColors", "TermSeeThrough", "TermConnections", "TermPanelOpen" };
+
+        /// <summary>
+        /// Of the settings vShell no longer has, only the old terminal's stay in the file - and only until vTerm has its own settings
+        /// (it brings them over on its first start, never again). Everything else is dropped, as unknown settings always were.
+        /// </summary>
+        internal static Dictionary<string, JsonElement> KeepForVTerm(Dictionary<string, JsonElement> old)
+        {
+            if (old == null || old.Count == 0) return null;
+            bool vtermHasThem;
+            try { vtermHasThem = vSuite.VTermConnections.Exists; } catch { vtermHasThem = false; }
+            if (vtermHasThem) return null;
+            Dictionary<string, JsonElement> keep = null;
+            foreach (string k in OldTerminal)
+            {
+                JsonElement e;
+                if (!old.TryGetValue(k, out e)) continue;
+                if (keep == null) keep = new Dictionary<string, JsonElement>();
+                keep[k] = e;
+            }
+            return keep;
+        }
+
         public void Normalize()
         {
             FontFamily = "Segoe UI";     // Build 2: the only font
@@ -505,25 +521,16 @@ namespace vShell.Core
             if (Array.IndexOf(ModuleTypes.RunEngines, RunEngine) < 0) RunEngine = "Google";
             if (RunCustomEngine == null) RunCustomEngine = "";
             if (RunHistory == null) RunHistory = new List<string>();
-            if (TermProfiles != null) TermProfiles.RemoveAll(delegate (TermProfile tp) { return tp == null || string.IsNullOrWhiteSpace(tp.Command); });
-            if (TermProfiles != null && TermProfiles.Count == 0) TermProfiles = null;
-            if (TermFont == null) TermFont = "";
-            if (TermPopRect == null) TermPopRect = "";
-            TermFontSize = Math.Max(8, Math.Min(32, TermFontSize));
-            if (string.IsNullOrWhiteSpace(TermColors)) TermColors = "Theme";
             if (SharedPins == null) SharedPins = new List<PinnedApp>();
             SharedPins.RemoveAll(delegate (PinnedApp sp) { return sp == null || string.IsNullOrWhiteSpace(sp.Path); });
             foreach (PinnedApp sp in SharedPins) { if (sp.Name == null) sp.Name = ""; if (sp.Args == null) sp.Args = ""; if (sp.AppId == null) sp.AppId = ""; }
-            if (TermConnections == null) TermConnections = new List<TermConnection>();
-            TermConnections.RemoveAll(delegate (TermConnection tc) { return tc == null || string.IsNullOrWhiteSpace(tc.Host); });
-            foreach (TermConnection tc in TermConnections) tc.Normalize();
             // the terminal is vTerm's drop-down from a bar now (0.38.194): a Terminal module in a widget goes
             if (Widgets != null)
                 foreach (WidgetSettings w in Widgets)
                     if (w != null && w.Modules != null && w.Modules.RemoveAll(delegate (ModuleConfig m) { return m != null && m.Type == ModuleTypes.Terminal; }) > 0)
                         Log.Write("Settings: a widget's Terminal module removed (the terminal is vTerm's drop-down from a bar now)");
             if (RunHistory.Count > 50) RunHistory.RemoveRange(50, RunHistory.Count - 50);
-            if (Old != null) { PluginStore.MoveOld(Old, this); Old = null; }
+            if (Old != null) { PluginStore.MoveOld(Old, this); Old = KeepForVTerm(Old); }
             PluginStore.ProtectSecrets(this);
             NotifySvcDelay = Math.Max(0, Math.Min(1800, NotifySvcDelay));
             if (Array.IndexOf(ModuleTypes.NotifyCorners, NotifyCorner) < 0) NotifyCorner = "Bottom right";
@@ -604,6 +611,7 @@ namespace vShell.Core
                 if (string.IsNullOrWhiteSpace(p.SecondaryAccent)) p.SecondaryAccent = "#FFF5C2E7";
             }
 
+            Bars.RemoveAll(delegate (BarPlacement b) { return b == null; });      // "Bars":[null] from a hand edit stopped vShell starting
             foreach (var b in Bars)
             {
                 if (b.Edge != "Top" && b.Edge != "Bottom") b.Edge = "Bottom";

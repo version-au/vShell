@@ -323,5 +323,13 @@ namespace vShell.Core
         }
 
         static readonly HashSet<string> Told = new HashSet<string>();
+
+        /// <summary>Tests only: forget everything in memory.</summary>
+        internal static void ResetForTests()
+        {
+            lock (Gate) { _facts = null; _mine = new List<Fact>(); _index = null; _saved = DateTime.MinValue; }
+            lock (Looked) Looked.Clear();
+            lock (Told) Told.Clear();
+        }
     }
 }
