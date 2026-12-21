@@ -688,19 +688,18 @@ namespace vShell.Ui
         /// <summary>Open a module's settings in its bar's / widget's module editor (cfg = null: just the editor).</summary>
         void EditModule(BarPlacement bar, WidgetSettings widget, ModuleConfig cfg)
         {
-            if (widget != null)
+            // (the page is built with the module already picked: before 0.38.266 the whole gallery was built first and thrown away)
+            _openModule = cfg;
+            try
             {
-                _selWidget = widget;
-                Navigate(PgWidgetModules);
-                if (_widPane != null && cfg != null) _widPane.Refresh(cfg);
+                if (widget != null) { _selWidget = widget; Navigate(PgWidgetModules); }
+                else { _selBar = bar; Navigate(PgBarModules); }
             }
-            else
-            {
-                _selBar = bar;
-                Navigate(PgBarModules);
-                if (_barPane != null && cfg != null) _barPane.Refresh(cfg);
-            }
+            finally { _openModule = null; }
         }
+
+        /// <summary>The module EditModule is opening, for BuildModulesPage.</summary>
+        ModuleConfig _openModule;
 
         /// <summary>Add a module of this type at the end of a bar / widget and open its settings there.</summary>
         void AddModuleTo(BarPlacement bar, WidgetSettings widget, string type)

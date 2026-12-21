@@ -128,7 +128,7 @@ namespace vShell.Ui
         // ---- navigation --------------------------------------------------------------------------------
         const string PgAppearance = "appearance", PgBar = "bar", PgBarModules = "barModules", PgWidget = "widget", PgWidgetModules = "widgetModules",
                      PgDesktop = "desktop", PgStartup = "startup", PgHa = "ha", PgNotify = "notify", PgSystem = "system", PgUpdates = "updates", PgAbout = "about",
-                     PgNotifyPart = "notifyPart", PgPlugin = "plugin", PgBars = "bars", PgWidgets = "widgets", PgLook = "look";
+                     PgNotifyPart = "notifyPart", PgPlugin = "plugin", PgBars = "bars", PgWidgets = "widgets", PgLook = "look", PgFind = "find";
 
         readonly Dictionary<string, StackPanel> _pages = new Dictionary<string, StackPanel>();
         ScrollViewer _content;
@@ -157,6 +157,9 @@ namespace vShell.Ui
             brand.Children.Add(Txt("  settings", "vsDim", 13, false));
             DockPanel.SetDock(brand, Dock.Top);
             sideDock.Children.Add(brand);
+            FrameworkElement find = BuildFindBox();
+            DockPanel.SetDock(find, Dock.Top);
+            sideDock.Children.Add(find);
             _nav = new StackPanel { Margin = new Thickness(8, 0, 8, 12) };
             _navScroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _nav };
             sideDock.Children.Add(_navScroll);
@@ -210,7 +213,9 @@ namespace vShell.Ui
         void Navigate(string key)
         {
             _page = key;
-            if (key == PgBarModules) BuildModulesPage(false);
+            if (key != PgFind) LeaveFind();
+            if (key == PgFind) BuildFindPage();
+            else if (key == PgBarModules) BuildModulesPage(false);
             else if (key == PgWidgetModules) BuildModulesPage(true);
             else if (key == PgAppearance && _content.Content != Page(key)) BuildAppearancePage();     // bars / widgets / styles may have changed elsewhere
             else if (key == PgLook) BuildAppearancePage();        // one part of Appearance (Theme, Colours …), fresh each time
@@ -232,6 +237,7 @@ namespace vShell.Ui
             else if (key == PgWidget && (!_widgetBuilt || _loadedWidget != _selWidget)) LoadWidget();
             _content.Content = Page(key);
             _content.ScrollToTop();
+            if (_finding) return;        // the find box is reading the pages: the sidebar stays as it is
             RebuildNav();
         }
 
@@ -378,6 +384,7 @@ namespace vShell.Ui
         void Header(StackPanel p, string text)
         {
             var t = Txt(text, "vsFg", 13.5, true);
+            t.Tag = HeadTag;
             t.Margin = new Thickness(2, p.Children.Count == 0 ? 0 : 18, 0, 8);
             p.Children.Add(t);
             NewCard(p);
@@ -405,6 +412,8 @@ namespace vShell.Ui
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var t = Txt(title, "vsFg", 13.5, true);
+            t.Tag = HeadTag;
+            outer.Tag = new SectionMark { Title = title };      // the find box unfolds it when it opens one of its rows
             t.Margin = new Thickness(16, 12, 12, 12);
             head.Children.Add(t);
             if (headerControl != null)
@@ -543,6 +552,9 @@ namespace vShell.Ui
 
         /// <summary>What a row's label is tagged with (a Note can find it and become its (i)).</summary>
         const string LabelTag = "label";
+        /// <summary>A card's title and a row that opens another page are tagged too, so the find box can list them.</summary>
+        const string HeadTag = "head", LinkTag = "link";
+        sealed class SectionMark { public string Title; }
 
         /// <summary>An (i) at the end of a label; a second one adds its text to the first.</summary>
         void AddInfo(TextBlock label, string text)
@@ -609,7 +621,9 @@ namespace vShell.Ui
             Ref(box, Border.BackgroundProperty, "vsCtrl");
             g.Children.Add(box);
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            text.Children.Add(Txt(title, "vsFg", 13.5, false));
+            var linkTitle = Txt(title, "vsFg", 13.5, false);
+            if (open != null) linkTitle.Tag = LinkTag;
+            text.Children.Add(linkTitle);
             if (!string.IsNullOrEmpty(summary))
             {
                 var s = Txt(summary, "vsDim", 12, false);

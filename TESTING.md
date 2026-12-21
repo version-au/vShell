@@ -11,6 +11,32 @@ Build with build.cmd, run dist\vShell.exe. Your existing settings are migrated: 
 7. **Temperatures** - CPU/Memory/GPU module -> "Show temperature". NVIDIA GPU works without HWiNFO; CPU/RAM need HWiNFO (see README "HWiNFO and temperatures").
 8. **HWiNFO sensor module** - add "HWiNFO sensor", pick a reading, try Style = Line with a range (e.g. 30 to 95 for a temperature).
 
+## 0.38.266 - find box in Settings, tests, old terminal settings
+
+Find box
+1. Open Settings: under "vShell settings" in the sidebar is a box saying "Find a setting". Ctrl+F puts the cursor in it from any page.
+2. Type "opac": after a short wait the first time (the wait cursor shows while vShell reads its pages) a page "Find" lists every setting with it - each with where it lives under it ("Appearance › Background", "Bars › Bottom · Monitor 1 › Look" …). vshell.log has "Settings find: N settings read from M pages in X ms" - **tell Claude the X** (and any "took … ms to read" lines) so slow pages can be left out.
+3. Click one: its page opens, the row is scrolled into view and lit in the accent colour for a moment. The box is empty again.
+4. Type two words ("quiet hours", "text size"): only rows with both show. Rows whose name starts with the word come first.
+5. Type a module's name ("clock"): the module on each bar / widget is listed ("A module on this bar"), and its own settings under "Bars › … › Clock". Clicking a setting opens that module's settings with the row lit, also when its section was folded shut.
+6. Type a plugin's name: the plugin, and its Connection and Notifications rows.
+7. Enter opens the first one. Esc (or deleting the text) goes back to the page you were on, scrolled where it was. Clicking a page in the sidebar while results show empties the box.
+8. Type nonsense: "Nothing has "…" in it" and a hint.
+9. Before searching, open a bar's Modules page with a module's settings showing, then search and clear: you're back on that module's settings.
+10. Add a widget or a module, search again: the new one is found (the pages are read again - the log line repeats).
+11. After a search nothing has changed: bars and widgets look the same, settings.json's time only changes if you changed something.
+12. Bars › a bar › click a module in the strip: its settings open as before (now without the gallery being built first); "+ Add modules" and Modules (n) still show the gallery.
+
+Fixes
+13. Settings › Notifications › Quiet times: From "22", To "6" (just hours). Notifications are held between 10 PM and 6 AM and show at other times; before, none showed at all and the log filled with "Input string was not in a correct format".
+14. Close vShell, put `"Bars": [null],` in a copy of settings.json (keep a backup): vShell starts, with its default bar.
+
+Old terminal settings (no change to see)
+15. With vTerm never started on the PC (no %APPDATA%\vTerm\settings.json) and an old settings.json that has "TermConnections": after starting and changing a setting, "TermConnections", "TermProfiles", "TermFont" … are still in settings.json, unchanged. Start vTerm once: it brings them over; after the next vShell start and save they're gone from vShell's settings.json.
+16. Open shell (Proxmox / vDeploy plugin) and the palette's saved connections work as before with vTerm installed.
+
+Tests (for whoever builds): `dotnet test tests\vShell.Tests` - 112 pass. They run in a temp folder, never in %APPDATA%\vShell.
+
 ## 0.38.265 - Win+E for vXplorer
 
 1. In vXplorer, Options > Windows > Open folders with vXplorer on. Within 2 s vshell.log says "Win+E opens ...\vXplorer.exe (vShell takes the key - Windows no longer does it)".

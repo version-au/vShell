@@ -53,6 +53,13 @@ This machine's notes (working folder, remotes): `CLAUDE.local.md` (not in git). 
   plugins from its folder (`SiteBuildsAsync`). 0.38.190 was the **bridge** (the last GitHub release, so older
   copies update to it); since then site only - build.cmd makes nothing for GitHub.
 - Quick compile check: `dotnet build vShell.csproj -c Release` (and each plugin: `dotnet build plugins\<Name>\vShell.<Name>.csproj -c Release`).
+- **Tests** (0.38.266): `dotnet test tests\vShell.Tests` (xunit, a project of its own - vShell.csproj leaves `tests\**` out and names it in
+  InternalsVisibleTo; never in a release). They cover the parts with no window: `BarSettings` load / Normalize / save, old settings moved
+  into plugins, backups and recovery, `Notify` (repeats, joined outages), `SettingsBag`, the run box's parsing. Run them after a change
+  in `src/Core`, and add one where a fix has no window. They run in a temp folder: `BarSettings.ConfigDir` follows `VSHELL_DATA_DIR`
+  (as the log does) and vTerm's file `VTERM_DATA_DIR` - set in `TestData.cs` before anything else; `TestData.Fresh()` first in a test
+  that touches files (it empties the folder and calls `Notify.ResetForTests`). A second vShell can't be started for a look while V's own
+  is running (one mutex for the PC, `vShell.SingleInstance.v1`).
 - Close the running vShell before replacing `dist\vShell.exe` (or use its updater).
 - Log: `%APPDATA%\vShell\vshell.log` (rotates at 1 MB to `vshell.old.log`; written in batches every ~0.5 s; repeated lines collapse).
 - Settings: `%APPDATA%\vShell\settings.json` (`BarSettings` in `src/Core/Settings.cs`, normalised on load).
@@ -88,6 +95,14 @@ This machine's notes (working folder, remotes): `CLAUDE.local.md` (not in git). 
   `SettingsWindow*.cs` (the settings window, one partial file per part: `.System` (System / About / updates / backups), `.Inspector`
   (ShowModuleProps), `.ModuleProps` (per-type settings), `.ModulesPage`, `.Rows` (row builders), `.Themes`, `.Startup`, `.Plugins`,
   `.Notify` …), `Theme`, `Pills`, `Questions` (YesNo / Ask / Tell - use these, not MessageBox, from modules and widgets).
+
+- **Settings' find box** (0.38.266, `SettingsWindow.Find.cs`): nothing is listed by hand. The first search opens every page once, unseen
+  (`ReadPages`, with `_finding` / `_loading` on, then puts back the page, tab, picked bar / widget / module and scroll position) and reads
+  what the pages build: a row's label (`LabelTag`, every `Row`), a card's title (`HeadTag`: `Header`, `Section`) and a `LinkRow` that
+  opens a page (`LinkTag`). So a new setting is found once it has a row; **a new page, tab or part needs a `read(...)` line in
+  `ReadPages`**. A module's settings are read once per sort of module. Read again when `FindSignature` (bars, widgets, modules, loaded
+  plugins) changes. The Theme / Bar style / Widget style galleries aren't read (heavy, no rows). `EditModule` builds the modules page
+  with the module already picked (`_openModule`) - it used to build the whole gallery first.
 
 ## Plugins (integrations you add / remove)
 
@@ -177,7 +192,9 @@ section (`NotifySection`, `KindPick`) + `Notify.Kinds` keys + `NotifyWatch.Hook`
   `Send` sends a vSuite `TermRequest` on the TermLink pipe (vTerm not running: starts `vTerm.exe --background` and retries for 15 s; not
   installed: offers Settings > Updates > vSuite apps). `TermOpen.Host` = "open-host" (vTerm asks about saving a connection);
   `TermOpen.Terminal` shows the drop-down and returns null (`TerminalView` is an empty stub kept for that plugin API line); `TermSsh.Find`
-  / `All` read vTerm's settings.json Connections. The old `Term*` fields stay in BarSettings for vTerm's first-start import. No terminal
+  / `All` read vTerm's settings.json Connections. The old global `Term*` settings are no longer fields (0.38.266): they ride along in
+  `BarSettings.Old` (`KeepForVTerm`, names in `OldTerminal`) and so stay in settings.json for vTerm's first-start import, until vTerm has its
+  own settings file - then they're dropped. A Terminal module's own `Term*` fields (hotkey, profile, size …) are still used. No terminal
   in widgets (Settings.Normalize removes a widget's Terminal module). Tests: `VSHELL_VTERM_EXE` = a built vTerm.exe; `VTERM_DATA_DIR`
   is honoured for the pipe and the settings file. Shutdown sends "quit-if-idle".
 - **The same thing, once** (0.38.251, V): `Notify.Post(…, NotifyAbout)` (plugin API) - a "down" about a thing that has an outage

@@ -5,6 +5,8 @@ Newest first. The heading must start with `## ` and the version number exactly a
 
 ## 0.38.266
 
+- Settings has a find box (top left, or Ctrl+F): type part of a setting's name and click it in the list to go straight to it.
+- Opening a module's settings from a bar's or widget's page is quicker.
 - Quiet hours typed as just an hour ("22" to "6") work; before, they stopped notifications from showing at all.
 - A settings file with an empty entry in its list of bars (a hand edit) no longer stops vShell from starting.
 

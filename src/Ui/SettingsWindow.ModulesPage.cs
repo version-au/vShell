@@ -49,7 +49,7 @@ namespace vShell.Ui
                            if (widget) { LoadWidget(); Navigate(PgWidget); }
                            else { LoadBar(); Navigate(PgBar); }
                        }));
-            pane.BuildInto(p);
+            pane.BuildInto(p, _openModule);
         }
 
         /// <summary>
@@ -98,7 +98,8 @@ namespace vShell.Ui
                 Refresh(null);
             }
 
-            public void BuildInto(StackPanel page)
+            /// <summary>select = the module whose settings show straight away (null = the gallery to add modules).</summary>
+            public void BuildInto(StackPanel page, ModuleConfig select = null)
             {
                 // the modules in order
                 page.Children.Add(StripCard());
@@ -113,7 +114,7 @@ namespace vShell.Ui
                 page.Children.Add(_settingsView);
                 page.Children.Add(_galleryView);
 
-                Refresh(null);
+                Refresh(select);
             }
 
             void AddHint(StackPanel page)
