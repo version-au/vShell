@@ -104,6 +104,11 @@ begin
     { start at sign-in: however it was turned on (here, or vShell's own option) }
     RegDeleteValue(HKEY_CURRENT_USER, RunKey, 'vShell');
     RegDeleteValue(HKEY_CURRENT_USER, ApprovedKey, 'vShell');
+    { the Shelf plugin's "Add to shelf" in Explorer's right-click menu (plugins\Shelf\Plugin.cs, ExplorerMenu): it would point
+      at a vShell.exe that is gone }
+    RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\*\shell\vShell.Shelf');
+    RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\Directory\shell\vShell.Shelf');
+    RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\Drive\shell\vShell.Shelf');
   end;
 
   if (CurUninstallStep = usPostUninstall) and not UninstallSilent() and DirExists(ExpandConstant('{userappdata}\vShell')) then

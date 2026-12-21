@@ -52,7 +52,12 @@ namespace vShell.Ui
         /// <summary>The command for a shell inside a Docker container (bash when it has it, else sh).</summary>
         public static string DockerShell(string container)
         {
-            string n = (container ?? "").Replace("'", "");
+            // the name comes from a server and ends up in a root shell's command line: only what Docker allows in a name
+            // (letters, digits, _ . -; not starting with - or .) is kept, so nothing in it can be read as more commands or an option
+            var sb = new System.Text.StringBuilder();
+            foreach (char c in container ?? "") if (char.IsAsciiLetterOrDigit(c) || c == '_' || c == '.' || c == '-') sb.Append(c);
+            string n = sb.ToString().TrimStart('-', '.');
+            if (n.Length == 0) return "echo 'That container has no name vShell can use.'";
             return "docker exec -it " + n + " sh -c 'command -v bash >/dev/null && exec bash || exec sh'";
         }
     }

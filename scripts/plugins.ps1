@@ -49,9 +49,16 @@ function Sign($file) {
   if ($LASTEXITCODE -eq 2) { $env:SIGN = ''; return }
   if ($LASTEXITCODE -ne 0) { Write-Host ''; Write-Host "PLUGIN SIGNING FAILED: $file - see above."; exit 1 }
 }
-function Unchanged($dll, $key) {
+# -Own: one of your own plugins. When this build signs, an unchanged one is kept only if the DLL in dist\ is signed - one left by a
+# build that didn't sign (build.cmd nosign, no certificate that day) is built and signed again instead of going to the site unsigned.
+function Unchanged($dll, $key, [switch]$Own) {
   $was = $state[$dll]
-  return (-not $All) -and $was -and $was[1] -eq $key -and (Test-Path "dist\$dll") -and (Test-Path "dist\$dll.sha256")
+  $same = (-not $All) -and $was -and $was[1] -eq $key -and (Test-Path "dist\$dll") -and (Test-Path "dist\$dll.sha256")
+  if ($same -and $Own -and $env:SIGN -eq '1' -and (Get-AuthenticodeSignature "dist\$dll").Status -ne 'Valid') {
+    Write-Host "Plugin unchanged but not signed: $dll - building it again to sign it"
+    return $false
+  }
+  return $same
 }
 
 $built = 0; $kept = 0
@@ -59,7 +66,7 @@ foreach ($dir in Get-ChildItem 'plugins' -Directory) {
   foreach ($proj in Get-ChildItem $dir.FullName -Filter '*.csproj') {
     $dll = $proj.BaseName + '.dll'
     $key = KeyOf $dir.FullName
-    if (Unchanged $dll $key) { Write-Host "Plugin unchanged: $dll (stays in the $($state[$dll][2]) release)"; $kept++; continue }
+    if (Unchanged $dll $key -Own) { Write-Host "Plugin unchanged: $dll (stays in the $($state[$dll][2]) release)"; $kept++; continue }
     & dotnet build $proj.FullName -c Release -p:DebugType=none
     if ($LASTEXITCODE -ne 0) { Write-Host ''; Write-Host "PLUGIN BUILD FAILED: $($proj.FullName) - copy the errors above and send them to me."; exit 1 }
     Copy-Item (Join-Path $dir.FullName "bin\Release\net10.0-windows\$dll") 'dist\' -Force

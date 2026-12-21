@@ -232,4 +232,16 @@ section (`NotifySection`, `KindPick`) + `Notify.Kinds` keys + `NotifyWatch.Hook`
   a second hook would see the swallowed E as a lone press. Not while an elevated window has the keyboard (UIPI). While taking it,
   vShell holds the `vShell.WinE` mutex: vXplorer 0.1.61's own background Win+E part (`vXplorer.exe --win-e`) stands aside then.
 - **HTTP**: one cached `HttpClient` per integration; follow https -> http redirects manually where needed (`Moonraker.GetFollow`).
+  A plugin's own client with a key in its default headers is built on `PluginHttp.Handler(ignoreCert)` (0.38.266, plugin API, V's
+  choice; `KeysStayHome` in PluginHelpers.cs): it follows redirects itself and a hop to another host / port goes without the headers
+  and the body - .NET's own handler sends everything but Authorization wherever it is pointed. `PluginHttp.Client` uses it too.
+- **From the 0.38.266 review** (V picked these): a plugin download needs a SHA-256 (`PluginStore.DownloadAsync`) and a catalog file
+  name must pass `SafeFileName`; `WinKeyHook` checks `GetAsyncKeyState` before believing the Windows key is still down (Win+L eats the
+  release) and `Renew`s itself every 3 min from `CheckWinE` (Windows drops a slow low-level hook silently); `TermOpen.DockerShell`
+  keeps only Docker's name characters; `CpuCounters.Update` is locked (UI tick + NotifyWatch's pool timer); an auto-width bar is
+  placed from `CheckContent` (the modules' sizes after layout) instead of every second, every 10th second regardless;
+  `media-session.starting` counts tries (off after 2, for a week); `scripts\plugins.ps1` rebuilds an unchanged but unsigned plugin
+  when the build signs; Proxmox / UniFi `IgnoreCert` defaults off and is pinned to true once for a connection that existed. Still
+  open from that review (not asked for): modules throwing in the 1 s tick, UI-thread file / wallpaper work, vDeploy / vPatch / vProxy
+  not starting over on a new address, Notify's save on exit, `TaskbarModule._iconRetry`, endless 401 retries, build.cmd upload checks.
 - vShell is per-monitor DPI aware; window positions are device pixels (Win32), WPF sizes are DIPs.

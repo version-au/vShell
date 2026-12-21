@@ -206,9 +206,8 @@ namespace vShell.Core
                 bool ignoreCert = c.IgnoreCert;
                 if (_http == null || b != _base || k != _key || ignoreCert != _ignoreCert)
                 {
-                    var handler = new HttpClientHandler();
-                    if (ignoreCert) handler.ServerCertificateCustomValidationCallback = delegate { return true; };
-                    var h = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(12) };
+                    // redirects followed by vShell: the key header never goes to another host
+                    var h = new HttpClient(PluginHttp.Handler(ignoreCert)) { Timeout = TimeSpan.FromSeconds(12) };
                     if (k.Length > 0) h.DefaultRequestHeaders.Add("x-api-key", k);
                     h.DefaultRequestHeaders.Accept.ParseAdd("application/json");
                     var old = _http;

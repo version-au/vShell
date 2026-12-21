@@ -232,25 +232,46 @@ namespace vShell.Core
         }
 
         /// <summary>
-        /// A marker file guards the first use: if vShell ever stopped while starting the media sessions, the next run leaves them alone
-        /// (media keys only) instead of failing again. Delete media-session.off in the settings folder to try again.
+        /// A marker file guards the first use: if vShell stopped twice in a row while starting the media sessions, the next runs leave
+        /// them alone (media keys only) instead of failing again - for a week (media-session.off's date), then they're tried again.
+        /// Delete media-session.off in the settings folder to try again sooner.
         /// </summary>
         static string MarkerPath { get { return Path.Combine(BarSettings.ConfigDir, "media-session.starting"); } }
         static string OffPath { get { return Path.Combine(BarSettings.ConfigDir, "media-session.off"); } }
+
+        /// <summary>How many starts in a row the marker has seen not finish (an older vShell's marker holds a date: one).</summary>
+        static int MarkerTries()
+        {
+            try { int n; return int.TryParse(File.ReadAllText(MarkerPath).Trim(), out n) && n > 0 ? n : 1; }
+            catch { return 1; }
+        }
 
         static void Run()
         {
             try
             {
+                // Once can be bad luck (the PC switched off, vShell ended from Task Manager in those few seconds): only the second start
+                // in a row that never finished switches it off - and then for a week, not for good.
+                int tries = 0;
                 if (File.Exists(MarkerPath))
                 {
-                    try { File.Move(MarkerPath, OffPath, true); } catch { }
-                    Log.Write("Now playing: vShell stopped while starting Windows' media sessions last time - using the media keys only. Delete " + OffPath + " to try again.");
+                    tries = MarkerTries();
+                    if (tries >= 2)
+                    {
+                        try { File.Move(MarkerPath, OffPath, true); File.SetLastWriteTimeUtc(OffPath, DateTime.UtcNow); } catch { }
+                        Log.Write("Now playing: vShell stopped twice in a row while starting Windows' media sessions - using the media keys only for a week. Delete " + OffPath + " to try again sooner.");
+                    }
+                    else Log.Write("Now playing: vShell stopped while starting Windows' media sessions last time - trying once more.");
+                }
+                if (File.Exists(OffPath) && DateTime.UtcNow - File.GetLastWriteTimeUtc(OffPath) > TimeSpan.FromDays(7))
+                {
+                    try { File.Delete(OffPath); } catch { }
+                    Log.Write("Now playing: a week since Windows' media sessions were switched off here - trying them again.");
                 }
                 if (File.Exists(OffPath)) _broken = true;
                 else
                 {
-                    try { File.WriteAllText(MarkerPath, DateTime.Now.ToString("s")); } catch { }
+                    try { File.WriteAllText(MarkerPath, (tries + 1).ToString()); } catch { }
                     RoInitialize(1);        // multithreaded
                     _broken = !StartManager();
                     if (!_broken) Poll();   // one full poll before the guard is lifted

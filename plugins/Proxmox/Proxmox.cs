@@ -12,7 +12,13 @@ namespace vShell.Core
     public sealed class PvSettings
     {
         readonly SettingsBag _b;
-        public PvSettings(BarSettings s) { _b = s.Integration("proxmox"); }
+        public PvSettings(BarSettings s)
+        {
+            _b = s.Integration("proxmox");
+            // "Accept a self-signed certificate" used to be on unless switched off. A connection set up before it was ever saved keeps
+            // that; a new one starts with it off (you tick it for Proxmox's own certificate).
+            if (!_b.Has("IgnoreCert")) _b.Set("IgnoreCert", _b.Get("Urls", "").Trim().Length > 0);
+        }
         public static PvSettings Of(BarSettings s) { return new PvSettings(s); }
 
         /// <summary>One or more addresses (any node of the cluster), separated by commas, e.g. https://pve1:8006, https://pve2:8006</summary>
@@ -21,8 +27,8 @@ namespace vShell.Core
         public string TokenId { get { return _b.Get("TokenId", ""); } set { _b.Set("TokenId", value ?? ""); } }
         /// <summary>The token's secret, stored encrypted for the current Windows user.</summary>
         public string Secret { get { return _b.Get("Secret", ""); } set { _b.Set("Secret", vShell.Core.Secret.Protect(value ?? "")); } }
-        /// <summary>Proxmox uses a self-signed certificate unless you set one up.</summary>
-        public bool IgnoreCert { get { return _b.Get("IgnoreCert", true); } set { _b.Set("IgnoreCert", value); } }
+        /// <summary>Proxmox uses a self-signed certificate unless you set one up: accept it. Off for a new connection.</summary>
+        public bool IgnoreCert { get { return _b.Get("IgnoreCert", false); } set { _b.Set("IgnoreCert", value); } }
         public int PollSeconds { get { return Math.Max(2, Math.Min(120, _b.Get("PollSeconds", 5))); } set { _b.Set("PollSeconds", value); } }
         public bool NotifyNodes { get { return _b.Get("NotifyNodes", false); } set { _b.Set("NotifyNodes", value); } }
         public bool NotifyGuests { get { return _b.Get("NotifyGuests", false); } set { _b.Set("NotifyGuests", value); } }

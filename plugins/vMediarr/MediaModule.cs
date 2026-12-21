@@ -992,7 +992,7 @@ namespace VMediarr
     {
         static readonly Dictionary<string, ImageSource> Cache = new Dictionary<string, ImageSource>();
         static readonly HashSet<string> Loading = new HashSet<string>();
-        static readonly HashSet<string> Failed = new HashSet<string>();
+        static readonly Dictionary<string, DateTime> Failed = new Dictionary<string, DateTime>();     // when each failed: asked for again after a few minutes
         // from the internet (TMDB): vShell's shared client for posters, with its User-Agent
         static HttpClient Http { get { return PluginHttp.Client("posters"); } }
         /// <summary>Bumped when a poster arrives (the views rebuild).</summary>
@@ -1006,7 +1006,9 @@ namespace VMediarr
             {
                 ImageSource img;
                 if (Cache.TryGetValue(url, out img)) return img;
-                if (Failed.Contains(url) || !Loading.Add(url)) return null;
+                DateTime failed;
+                if (Failed.TryGetValue(url, out failed) && DateTime.UtcNow - failed < TimeSpan.FromMinutes(5)) return null;
+                if (!Loading.Add(url)) return null;
                 if (Cache.Count > 400) Cache.Clear();
             }
             Task.Run(async delegate
@@ -1024,11 +1026,11 @@ namespace VMediarr
                         bmp.EndInit();
                     }
                     bmp.Freeze();
-                    lock (Cache) { Cache[url] = bmp; Loading.Remove(url); }
+                    lock (Cache) { Cache[url] = bmp; Loading.Remove(url); Failed.Remove(url); }
                 }
                 catch
                 {
-                    lock (Cache) { Failed.Add(url); Loading.Remove(url); }
+                    lock (Cache) { Failed[url] = DateTime.UtcNow; Loading.Remove(url); }
                 }
                 Interlocked.Increment(ref Version);
             });

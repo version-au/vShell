@@ -755,6 +755,8 @@ namespace vShell.Ui
         /// <summary>Read again every couple of seconds (vXplorer's option is switched in vXplorer); the hook follows.</summary>
         void CheckWinE()
         {
+            // the hook put in again every few minutes: Windows drops a slow one silently (see WinKeyHook.Renew)
+            if (_winKey != null) _winKey.Renew(TimeSpan.FromMinutes(3));
             var now = WinECommand.Read();
             bool was = _winE != null;
             _winE = now;

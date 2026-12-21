@@ -821,7 +821,32 @@ namespace vShell.Ui
             foreach (var m in _infoMods) m.Update(addSample);
             foreach (var m in _tileMods) m.Update();
             CheckPlace();
-            if (!Placement.FullWidth) ContentChanged();   // text width can change a little (ApplyPlacement does nothing when it didn't)
+            // A bar as wide as its modules: text width can change a little. Placing it measures the whole bar twice (once with all the
+            // room in the world, once for real), so that isn't done every second any more: after this tick's own layout the modules'
+            // sizes are compared with last time, and only a change places the bar. Every tenth second it is done anyway - a module
+            // that is given less room than it wants (a taskbar) reports the room it got, and would never look bigger.
+            if (!Placement.FullWidth)
+            {
+                if (++_contentTicks >= 10) { _contentTicks = 0; ContentChanged(); }
+                else Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(CheckContent));
+            }
+        }
+
+        int _contentTicks;
+        double _contentSig = double.NaN;
+
+        /// <summary>After a layout pass: did any module's size change since the last look? Then the bar is placed again.</summary>
+        void CheckContent()
+        {
+            double sig = _panel.Children.Count;
+            foreach (UIElement c in _panel.Children)
+            {
+                Size d = c.DesiredSize;
+                sig = sig * 31 + d.Width * 7 + d.Height + (c.Visibility == Visibility.Visible ? 0 : 0.5);
+            }
+            if (sig == _contentSig) return;
+            _contentSig = sig;
+            ContentChanged();
         }
 
         public void RefreshTasks() { foreach (var m in _taskMods) m.Rebuild(); }

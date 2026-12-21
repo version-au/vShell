@@ -62,7 +62,7 @@ namespace vShell.Core
 
         /// <summary>
         /// The client for name ("uptimekuma"). ignoreCert = accept a self-signed certificate (a server at home). followRedirects: it follows
-        /// them itself (not https -> http; on a redirect .NET sends the request's headers again, except Authorization) - false for one that
+        /// them itself, as Handler does (not https -> http; a key header stays with the server it was meant for) - false for one that
         /// GetFollowAsync steers (it decides each hop, and where an API key header may go).
         /// </summary>
         public static HttpClient Client(string name, bool ignoreCert = false, int timeoutSeconds = 15, bool followRedirects = true)
@@ -72,13 +72,33 @@ namespace vShell.Core
             {
                 HttpClient c;
                 if (Clients.TryGetValue(key, out c)) return c;
-                var h = new HttpClientHandler { AllowAutoRedirect = followRedirects };
-                if (ignoreCert) h.ServerCertificateCustomValidationCallback = delegate { return true; };
+                HttpMessageHandler h;
+                if (followRedirects) h = Handler(ignoreCert);
+                else
+                {
+                    var plain = new HttpClientHandler { AllowAutoRedirect = false };
+                    if (ignoreCert) plain.ServerCertificateCustomValidationCallback = delegate { return true; };
+                    h = plain;
+                }
                 c = new HttpClient(h) { Timeout = TimeSpan.FromSeconds(Math.Max(1, timeoutSeconds)) };
                 c.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "vShell/" + Updater.CurrentText);
                 Clients[key] = c;
                 return c;
             }
+        }
+
+        /// <summary>
+        /// The handler for a plugin's own HttpClient (`new HttpClient(PluginHttp.Handler(ignoreCert))`) when it puts an API key in a header
+        /// of every request: it follows redirects itself (not https -> http), and a redirect to another host - or another port, other than
+        /// plain http to https - gets the request without the key headers (only Accept*, User-Agent and the like go along) and without
+        /// its body. .NET's own redirects send every header but Authorization wherever the server points. ignoreCert = accept a
+        /// self-signed certificate.
+        /// </summary>
+        public static HttpMessageHandler Handler(bool ignoreCert = false)
+        {
+            var h = new HttpClientHandler { AllowAutoRedirect = false };
+            if (ignoreCert) h.ServerCertificateCustomValidationCallback = delegate { return true; };
+            return new KeysStayHome(h);
         }
 
         /// <summary>
@@ -112,6 +132,62 @@ namespace vShell.Core
             {
                 r.EnsureSuccessStatusCode();
                 return await r.Content.ReadAsStringAsync(ct);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Follows redirects the way .NET does (up to 8; never https -> http; POST becomes GET on 301 / 302 / 303), but what was meant for one
+    /// server stays there: a hop to another host or port (plain http -> https on the same host is the same server) goes without the
+    /// request's own headers - API keys, cookies set by hand - and is not made at all when it would carry the body along (307 / 308).
+    /// </summary>
+    internal sealed class KeysStayHome : DelegatingHandler
+    {
+        static readonly HashSet<string> Harmless = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Accept", "Accept-Charset", "Accept-Encoding", "Accept-Language", "User-Agent", "Cache-Control", "Pragma", "Connection"
+        };
+
+        public KeysStayHome(HttpMessageHandler inner) : base(inner) { }
+
+        /// <summary>Is `to` the same server as `from` (same host and port, or its https door)?</summary>
+        internal static bool SameServer(Uri from, Uri to)
+        {
+            if (!string.Equals(from.Host, to.Host, StringComparison.OrdinalIgnoreCase)) return false;
+            if (from.Scheme == Uri.UriSchemeHttps && to.Scheme != Uri.UriSchemeHttps) return false;
+            if (from.Port == to.Port) return true;
+            return from.Scheme == Uri.UriSchemeHttp && to.Scheme == Uri.UriSchemeHttps && from.IsDefaultPort && to.IsDefaultPort;
+        }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            for (int hop = 0; ; hop++)
+            {
+                HttpResponseMessage r = await base.SendAsync(request, ct).ConfigureAwait(false);
+                int code = (int)r.StatusCode;
+                bool redirect = code == 300 || code == 301 || code == 302 || code == 303 || code == 307 || code == 308;
+                if (!redirect || hop >= 8 || r.Headers.Location == null) return r;
+                Uri at = request.RequestUri;
+                Uri next = r.Headers.Location.IsAbsoluteUri ? r.Headers.Location : new Uri(at, r.Headers.Location);
+                if (next.Scheme != Uri.UriSchemeHttp && next.Scheme != Uri.UriSchemeHttps) return r;
+                if (at.Scheme == Uri.UriSchemeHttps && next.Scheme != Uri.UriSchemeHttps) return r;        // never down to plain http
+                bool same = SameServer(at, next);
+                bool keepsBody = code == 307 || code == 308;
+                if (keepsBody && !same && request.Content != null) return r;                               // the body isn't for anyone else
+                if (!keepsBody && (request.Method == HttpMethod.Post || (code == 303 && request.Method != HttpMethod.Get && request.Method != HttpMethod.Head)))
+                {
+                    request.Method = HttpMethod.Get;
+                    request.Content = null;
+                }
+                request.Headers.Authorization = null;
+                if (!same)
+                {
+                    var drop = new List<string>();
+                    foreach (KeyValuePair<string, IEnumerable<string>> h in request.Headers) if (!Harmless.Contains(h.Key)) drop.Add(h.Key);
+                    foreach (string name in drop) request.Headers.Remove(name);
+                }
+                r.Dispose();
+                request.RequestUri = next;
             }
         }
     }

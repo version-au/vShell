@@ -393,6 +393,7 @@ PluginHttp (static class)
 PluginHttp :: static HttpClient Client(string, bool?, int?, bool?)
 PluginHttp :: static Task<HttpResponseMessage> GetFollowAsync(HttpClient, string, IDictionary<string, string>?, CancellationToken?)
 PluginHttp :: static Task<string> GetStringAsync(HttpClient, string, IDictionary<string, string>?, CancellationToken?)
+PluginHttp :: static HttpMessageHandler Handler(bool?)
 PluginModule (class)
 PluginModule :: Action<SettingsWindow.SettingsPage, ModuleConfig> Settings
 PluginModule :: Func<BarManager, IModuleHost, ModuleConfig, FrameworkElement> Create

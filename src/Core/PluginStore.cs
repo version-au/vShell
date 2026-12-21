@@ -486,9 +486,11 @@ namespace vShell.Core
                         expected = Updater.FirstHex64(await http.GetStringAsync(hashUrl));
                         if (expected == null) return "the release's " + p.File + ".dll.sha256 has no SHA-256 in it";
                     }
+                    // nothing to check it against: not used (a download is only ever run after its SHA-256 matched)
+                    if (expected == null) return "the update site gives no SHA-256 for it, so it wasn't downloaded";
                     byte[] data = await http.GetByteArrayAsync(url);
                     File.WriteAllBytes(tmp, data);
-                    if (expected != null && !Updater.HashFile(tmp).Equals(expected, StringComparison.OrdinalIgnoreCase))
+                    if (!Updater.HashFile(tmp).Equals(expected, StringComparison.OrdinalIgnoreCase))
                     {
                         TryDelete(tmp);
                         return "the download doesn't match the release's SHA-256, so it wasn't used";
@@ -592,9 +594,21 @@ namespace vShell.Core
             return new Entry { id = p.Id, name = p.Name, file = p.File, description = p.Description, glyph = p.Glyph, group = p.Group, author = p.Author, adds = p.Adds, types = p.Types };
         }
 
+        /// <summary>
+        /// A plugin's file name from a catalog (the update site's plugins.json, a kept .plugin.json): letters, digits, spaces, . _ - only, so the
+        /// paths made from it (plugins\name-version.dll) can't point anywhere else.
+        /// </summary>
+        internal static bool SafeFileName(string name)
+        {
+            if (string.IsNullOrEmpty(name) || name.Length > 100 || name[0] == '.' || name.Contains("..")) return false;
+            foreach (char c in name) if (!(char.IsAsciiLetterOrDigit(c) || c == '.' || c == '_' || c == '-' || c == ' ')) return false;
+            return true;
+        }
+
         static PluginInfo FromEntry(Entry e)
         {
             if (e == null || string.IsNullOrWhiteSpace(e.id) || string.IsNullOrWhiteSpace(e.file)) return null;
+            if (!SafeFileName(e.file.Trim())) { Log.Write("Plugins: the catalog's \"" + e.id + "\" has a file name that can't be used - left out"); return null; }
             return new PluginInfo
             {
                 Id = e.id.Trim().ToLowerInvariant(), Name = e.name ?? e.id, File = e.file.Trim(), Description = e.description ?? "", Glyph = e.glyph ?? "",

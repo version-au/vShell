@@ -13,7 +13,7 @@ Build with build.cmd, run dist\vShell.exe. Your existing settings are migrated: 
 
 ## 0.38.266 - what runs on a machine goes under it, find box in Settings, tests, old terminal settings
 
-Automatic: `dotnet test tests\vShell.Tests` (122: settings clean-up and old settings, backups and recovery, notifications - joining and what goes under a machine, settings bags, the run box). The find box and the drawing of the lines under a machine have no automatic test and have not been run yet - the steps below are their first test.
+Automatic: `dotnet test tests\vShell.Tests` (144: settings clean-up and old settings, backups and recovery, notifications - joining and what goes under a machine, settings bags, the run box, redirects / file names / container names). The find box and the drawing of the lines under a machine have no automatic test and have not been run yet - the steps below are their first test.
 
 Under its machine (needs the new Proxmox / vDeploy / vProxy plugins - they come with the build; let them poll once after a start)
 A. Stop a test Docker host or Proxmox node that has stacks / guests / sites vShell knows (or wait for a real one). One card: the machine's own notification. As its stacks, LXCs and websites are noticed, no new cards and no sound: the card's title becomes "name is down · 3 things with it", second line "Proxmox, vDeploy and vProxy · since 2:14 PM", and under it the things, grouped under the app that said so (VDEPLOY, VPROXY …), each with a red dot and its time.
@@ -24,6 +24,20 @@ E. The machine comes back: one green "name is back · down 4 min" as before. Thi
 F. An Uptime Kuma monitor on http://<machine's address>:<port> goes under the machine even though no plugin lists it.
 G. Settings › Notifications › The same thing, once › "Put what runs on a machine under it" off: every one notifies by itself, as in 0.38.265. Find box: "runs on" finds the switch.
 H. A plugin built before this build still loads; the new Proxmox / vDeploy / vProxy plugins on vShell 0.38.265 say they need a newer vShell.
+
+Fixes from the review (automatic: redirects, catalog file names and container names are in the 144 tests; the rest below has not been run)
+R1. Plugins still add and update from Settings › Plugins (every build on the site has a SHA-256; one without is refused with "the update site gives no SHA-256 for it, so it wasn't downloaded").
+R2. Komodo, UniFi, Radarr, Sonarr, Tdarr, Seerr, Jellyfin and a 3D printer still connect - also one set up with http:// whose server sends it to https://, and one behind a reverse proxy. (Their keys no longer follow a redirect to another host or port.)
+R3. With Win+E set to vXplorer: press Win+L, sign in again, type an "e" in Notepad: it types, no vXplorer window. Win+E still opens vXplorer, a lone Windows key still opens vShell's Start menu.
+R4. Leave vShell running for a day with a Start menu module / Win+E taken: both keys still work (the hook is put in again every 3 minutes; nothing in the log unless it fails).
+R5. A bar with "Full width" off (a dock): add / remove a tray icon, let the clock change width, start an app on its taskbar - the bar still grows and shrinks, within a second (ten at worst for a taskbar module). CPU use of an idle vShell with such a bar is a little lower.
+R6. CPU module with "per thread" / clock speed and a System notification rule on: numbers look sane (no jumps to 0 / 100).
+R7. Now playing: end vShell from Task Manager right at its start once - next start says "trying once more" in the log and Now playing works. (Twice in a row: media keys only, media-session.off; a week later it tries again.)
+R8. Vdeploy / Komodo › right-click a container › Open shell in the container: opens as before.
+R9. Seerr / Radarr / Sonarr / vMediarr posters: pull the network cable while a list loads, plug it back: the missing posters appear when the list next redraws after 5 minutes (before: never until a restart).
+R10. Proxmox and UniFi keep working with their self-signed certificates (the setting is now written into settings.json as true for a connection you already had). A fresh one (remove the plugin's settings, add it again): the box starts unticked.
+R11. Uninstall vShell (a test PC): "Add to shelf" is gone from Explorer's right-click menu.
+R12. For whoever builds: after a `build.cmd nosign`, a signing `build.cmd upload` says "Plugin unchanged but not signed: … - building it again to sign it" for each of your plugins instead of keeping them.
 
 Find box
 1. Open Settings: under "vShell settings" in the sidebar is a box saying "Find a setting". Ctrl+F puts the cursor in it from any page.
@@ -47,7 +61,7 @@ Old terminal settings (no change to see)
 15. With vTerm never started on the PC (no %APPDATA%\vTerm\settings.json) and an old settings.json that has "TermConnections": after starting and changing a setting, "TermConnections", "TermProfiles", "TermFont" … are still in settings.json, unchanged. Start vTerm once: it brings them over; after the next vShell start and save they're gone from vShell's settings.json.
 16. Open shell (Proxmox / vDeploy plugin) and the palette's saved connections work as before with vTerm installed.
 
-Tests (for whoever builds): `dotnet test tests\vShell.Tests` - 122 pass. They run in a temp folder, never in %APPDATA%\vShell.
+Tests (for whoever builds): `dotnet test tests\vShell.Tests` - 144 pass. They run in a temp folder, never in %APPDATA%\vShell.
 
 ## 0.38.265 - Win+E for vXplorer
 

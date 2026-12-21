@@ -258,9 +258,8 @@ namespace vShell.Core
             string key = Base(s) + "|" + k.Key + "|" + k.Secret + "|" + k.IgnoreCert;
             if (_http == null || key != _httpKey)
             {
-                var handler = new HttpClientHandler();
-                if (k.IgnoreCert) handler.ServerCertificateCustomValidationCallback = delegate { return true; };
-                var h = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(15) };
+                // redirects followed by vShell: the key header never goes to another host
+                var h = new HttpClient(PluginHttp.Handler(k.IgnoreCert)) { Timeout = TimeSpan.FromSeconds(15) };
                 h.DefaultRequestHeaders.TryAddWithoutValidation("X-Api-Key", k.Key.Trim());
                 h.DefaultRequestHeaders.TryAddWithoutValidation("X-Api-Secret", k.SecretPlain);
                 var old = _http;

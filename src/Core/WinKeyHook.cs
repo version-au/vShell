@@ -60,9 +60,34 @@ namespace vShell.Core
             _ui = Dispatcher.CurrentDispatcher;
         }
 
+        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+
+        /// <summary>Is a Windows key really down now (what Windows says, not what the hook remembers)?</summary>
+        static bool WinHeld() { return (GetAsyncKeyState(VK_LWIN) & 0x8000) != 0 || (GetAsyncKeyState(VK_RWIN) & 0x8000) != 0; }
+
+        DateTime _installed;
+
+        /// <summary>
+        /// Put the hook in again. Windows takes a low-level hook away without a word when it once answers too slowly (a busy moment on
+        /// the UI thread) - the Windows key and Win+E would then be Windows' own until a restart. Nobody can ask whether it's still there,
+        /// so it is renewed now and then (the owner calls this from a slow timer): cheap, and never in the middle of a press.
+        /// </summary>
+        public void Renew(TimeSpan every)
+        {
+            if (_hook == IntPtr.Zero || DateTime.UtcNow - _installed < every) return;
+            if (_winDown || _eTaken || WinHeld()) return;
+            IntPtr old = _hook;
+            IntPtr fresh = SetWindowsHookEx(WH_KEYBOARD_LL, _proc, Native.GetModuleHandle(null), 0);
+            if (fresh == IntPtr.Zero) { Log.Write("Windows-key hook: renewing it failed, error " + Marshal.GetLastWin32Error()); return; }
+            _hook = fresh;
+            _installed = DateTime.UtcNow;
+            UnhookWindowsHookEx(old);
+        }
+
         public bool Start()
         {
             if (_hook != IntPtr.Zero) return true;
+            _installed = DateTime.UtcNow;
             _hook = SetWindowsHookEx(WH_KEYBOARD_LL, _proc, Native.GetModuleHandle(null), 0);
             if (_hook == IntPtr.Zero)
             {
@@ -102,6 +127,11 @@ namespace vShell.Core
                                     _ui.BeginInvoke(new Action(delegate { Action h = Pressed; if (h != null) h(); }));
                                 }
                             }
+                        }
+                        else if (_winDown && down && !WinHeld())
+                        {
+                            // the Windows key's release never came (Win+L: the lock screen took it) - it isn't down any more
+                            _winDown = false; _eTaken = false;
                         }
                         else if (k.vkCode == VK_E && (_eTaken || (down && _winDown)))
                         {

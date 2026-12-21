@@ -15,7 +15,13 @@ namespace vShell.Core
     public sealed class UnSettings
     {
         readonly SettingsBag _b;
-        public UnSettings(BarSettings s) { _b = s.Integration("unifi"); }
+        public UnSettings(BarSettings s)
+        {
+            _b = s.Integration("unifi");
+            // "Accept the console's self-signed certificate" used to be on unless switched off. A connection set up before it was ever
+            // saved keeps that; a new one starts with it off (you tick it for the console's own certificate).
+            if (!_b.Has("IgnoreCert")) _b.Set("IgnoreCert", _b.Get("Url", "").Trim().Length > 0);
+        }
         public static UnSettings Of(BarSettings s) { return new UnSettings(s); }
 
         /// <summary>The console's address (UDM / UCG / Cloud Key / UNVR), e.g. https://192.168.1.1.</summary>
@@ -26,8 +32,8 @@ namespace vShell.Core
         /// <summary>UniFi Protect API key (Protect > Settings > Control Plane > Integrations), stored encrypted.</summary>
         public string ProtectKey { get { return _b.Get("ProtectKey", ""); } set { _b.Set("ProtectKey", Secret.Protect(value ?? "")); } }
         public string ProtectKeyPlain { get { return _b.GetSecret("ProtectKey"); } }
-        /// <summary>Consoles use a self-signed certificate.</summary>
-        public bool IgnoreCert { get { return _b.Get("IgnoreCert", true); } set { _b.Set("IgnoreCert", value); } }
+        /// <summary>Consoles use a self-signed certificate: accept it. Off for a new connection.</summary>
+        public bool IgnoreCert { get { return _b.Get("IgnoreCert", false); } set { _b.Set("IgnoreCert", value); } }
         /// <summary>The Network site (name); empty = the first one ("Default").</summary>
         public string Site { get { return _b.Get("Site", ""); } set { _b.Set("Site", (value ?? "").Trim()); } }
         /// <summary>How often the Network data is read while a module shows it.</summary>
@@ -278,9 +284,8 @@ namespace vShell.Core
             string key = Base(s) + "|" + UnSettings.Of(s).IgnoreCert;
             if (_http == null || key != _httpKey)
             {
-                var handler = new HttpClientHandler();
-                if (UnSettings.Of(s).IgnoreCert) handler.ServerCertificateCustomValidationCallback = delegate { return true; };
-                var h = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(15) };
+                // redirects followed by vShell: the key header never goes to another host
+                var h = new HttpClient(PluginHttp.Handler(UnSettings.Of(s).IgnoreCert)) { Timeout = TimeSpan.FromSeconds(15) };
                 var old = _http;
                 _http = h; _httpKey = key;
                 if (old != null) try { old.Dispose(); } catch { }

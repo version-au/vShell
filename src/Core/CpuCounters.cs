@@ -28,8 +28,20 @@ namespace vShell.Core
         /// <summary>Called every second with the other stats.</summary>
         public static void Update()
         {
+            // two callers (the bars' one-second tick on the UI thread, the notification watcher on a pool thread): one at a time on the
+            // query's handles, and the second within the same half second leaves it - two readings that close together give wild rates
+            lock (Gate) UpdateLocked();
+        }
+
+        static readonly object Gate = new object();
+        static DateTime _read = DateTime.MinValue;
+
+        static void UpdateLocked()
+        {
             if ((DateTime.UtcNow - _wanted).TotalSeconds > 5) { Close(); return; }
             if (_broken || !Pdh.Supported) return;
+            if ((DateTime.UtcNow - _read).TotalMilliseconds < 500) return;
+            _read = DateTime.UtcNow;
             try
             {
                 if (_query == IntPtr.Zero)

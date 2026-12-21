@@ -7,6 +7,14 @@ Newest first. The heading must start with `## ` and the version number exactly a
 
 - While a machine is down, what runs on it (Docker stacks, LXCs, VMs, websites) goes under its notification ("nuc01 is down · 9 things with it") instead of notifying one by one. Settings › Notifications › The same thing, once.
 - Proxmox, vDeploy 2.2.0 and vProxy 1.4.0 plugins tell vShell what runs on which machine.
+- Safer: a plugin download with no checksum to check it against is refused, and API keys (Komodo, UniFi, Radarr, Sonarr, Tdarr, Seerr, Jellyfin, 3D printers) are no longer sent along when a server redirects to another address.
+- Safer: a container's name can no longer add commands to "Open shell in the container".
+- The Windows key and Win+E keep working: after Win+L a plain "e" no longer opened the file manager, and the key hook is renewed every few minutes in case Windows dropped it.
+- Lighter: bars as wide as their modules are measured only when a module's size changed, not every second.
+- Now playing switches to media keys only after two failed starts in a row (not one), and tries again after a week.
+- A poster that failed to download is tried again after 5 minutes (Seerr, Radarr, Sonarr, vMediarr 1.3.1).
+- Proxmox and UniFi: "Accept a self-signed certificate" is off for a new connection (yours keeps its setting).
+- Uninstalling removes Shelf's "Add to shelf" from Explorer's right-click menu.
 - Settings has a find box (top left, or Ctrl+F): type part of a setting's name and click it in the list to go straight to it.
 - Opening a module's settings from a bar's or widget's page is quicker.
 - Quiet hours typed as just an hour ("22" to "6") work; before, they stopped notifications from showing at all.

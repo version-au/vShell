@@ -236,6 +236,11 @@ public sealed class MyServers : TilesModule
   uses up sockets); it follows redirects itself (not https -> http). `PluginHttp.GetFollowAsync` / `GetStringAsync` with a client made
   with `followRedirects: false` follow every hop, also https -> http, and send your headers (an API key) only to the same server -
   never to another host, never over plain http after https.
+  A plugin that makes its own `HttpClient` and puts an API key in a header of every request (`DefaultRequestHeaders`) should build
+  it on `PluginHttp.Handler(ignoreCert)` (vShell 0.38.266): `new HttpClient(PluginHttp.Handler(ignoreCert))`. It follows redirects
+  itself (not https -> http), and a redirect to another host or port gets the request without your headers and without its body.
+  .NET's own handler sends every header but Authorization wherever the server points. `PluginHttp.Client` with `followRedirects: true`
+  is built on it too.
 - `Poller(name, poll, fast, slow)` - polls in the background: fast while a module calls `Want()` (for 30 s after), slow otherwise
   (notifications), `PollNow()` after a change. `Start` / `Stop`.
 - `JsonValue.Num / Str / Bool(element, name)` - values from JSON without the checks (NaN / "" when missing).

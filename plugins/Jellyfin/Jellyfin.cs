@@ -144,9 +144,8 @@ namespace vShell.Core
             string k = c.ApiKeyPlain;
             if (_http == null || b != _base || k != _key || c.IgnoreCert != _ignoreCert)
             {
-                var handler = new HttpClientHandler();
-                if (c.IgnoreCert) handler.ServerCertificateCustomValidationCallback = delegate { return true; };
-                var h = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(6) };
+                // redirects followed by vShell: the key header never goes to another host
+                var h = new HttpClient(PluginHttp.Handler(c.IgnoreCert)) { Timeout = TimeSpan.FromSeconds(6) };
                 if (k.Length > 0)
                 {
                     h.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", "MediaBrowser Token=\"" + k + "\"");
