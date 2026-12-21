@@ -25,7 +25,6 @@ namespace VDeploy
             public string Item;          // the stack whose actions are shown ("host/stack"), null = the list
             public string ItemQuery;
             public string Armed;         // an action that asks first: Enter once arms it, again does it
-            public DispatcherTimer Timer;
         }
 
         public static RunAction Parse(string key, string q, BarSettings s)
@@ -37,23 +36,8 @@ namespace VDeploy
 
         public static void Rows(RunPanel box, RunAction a)
         {
-            State st = box.PluginState.TryGetValue("vdeploy", out object o) ? (State)o : null;
-            if (st == null) { st = new State(); box.PluginState["vdeploy"] = st; }
-            if (st.Timer == null)
-            {
-                Plugin.RefreshNow();
-                st.Timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-                st.Timer.Tick += delegate
-                {
-                    if (Plugin.Poll != null) Plugin.Poll.Want();
-                    RunAction now = RunParser.Parse(box.Text, box.Settings);
-                    if (now.Kind != Kind || !box.IsVisible) { st.Timer.Stop(); st.Timer = null; st.Item = null; return; }
-                    int keep = box.Selected;
-                    box.Redraw();
-                    box.Select(keep);
-                };
-                st.Timer.Start();
-            }
+            State st = box.State<State>("vdeploy");
+            if (box.KeepFresh(Kind, tick: delegate { if (Plugin.Poll != null) Plugin.Poll.Want(); }, stopped: delegate { st.Item = null; })) Plugin.RefreshNow();
             VdSnapshot snap = Plugin.Latest;
             if (!snap.Checked) { box.Status("Asking vDeploy…"); return; }
             if (!snap.Ok) { box.Status("vDeploy: " + snap.Error); return; }
@@ -849,12 +833,7 @@ namespace VDeploy
         /// <summary>A menu at the pointer; the popup stays open while it's up (as the Komodo plugin's).</summary>
         void ShowMenu(FrameworkElement target, ContextMenu m)
         {
-            PopupWindow host = Window.GetWindow(target) as PopupWindow;
-            if (host != null) host.Pinned = true;
-            m.Closed += delegate { if (host != null) host.Pinned = false; };
-            m.PlacementTarget = target;
-            m.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
-            m.IsOpen = true;
+            PopupWindow.ShowMenu(m, target);
         }
 
         async void BoxAct(VdStack k, VdContainer c, string action)

@@ -750,7 +750,7 @@ namespace vShell.Ui
 
         static bool Confirm(string text)
         {
-            return MessageBox.Show(text, "vDrop", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+            return Questions.YesNo(null, text, "vDrop") == MessageBoxResult.Yes;
         }
 
         // =================================================================

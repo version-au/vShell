@@ -163,10 +163,7 @@ namespace vShell.Core
     {
         public static readonly string[] Types = { "transcodecpu", "transcodegpu", "healthcheckcpu", "healthcheckgpu" };
 
-        static HttpClient _http;
-        static string _key = "", _base = "";
-        static bool _ignoreCert;
-        static readonly object HttpGate = new object();
+        static string _base = "";
 
         static readonly object Gate = new object();
         static TdarrSnapshot _snap = new TdarrSnapshot();
@@ -198,24 +195,13 @@ namespace vShell.Core
 
         static HttpClient Http(BarSettings s)
         {
-            lock (HttpGate)
-            {
-                TdSettings c = TdSettings.Of(s);
-                string b = Base(s);
-                string k = c.ApiKeyPlain;
-                bool ignoreCert = c.IgnoreCert;
-                if (_http == null || b != _base || k != _key || ignoreCert != _ignoreCert)
-                {
-                    // redirects followed by vShell: the key header never goes to another host
-                    var h = new HttpClient(PluginHttp.Handler(ignoreCert)) { Timeout = TimeSpan.FromSeconds(12) };
-                    if (k.Length > 0) h.DefaultRequestHeaders.Add("x-api-key", k);
-                    h.DefaultRequestHeaders.Accept.ParseAdd("application/json");
-                    var old = _http;
-                    _http = h; _base = b; _key = k; _ignoreCert = ignoreCert;
-                    if (old != null) try { old.Dispose(); } catch { }
-                }
-                return _http;
-            }
+            TdSettings c = TdSettings.Of(s);
+            string k = c.ApiKeyPlain;
+            _base = Base(s);
+            // one client, made again when the key changes; a redirect to another server goes without the key (PluginHttp)
+            var headers = new Dictionary<string, string> { { "Accept", "application/json" } };
+            if (k.Length > 0) headers["x-api-key"] = k;
+            return PluginHttp.Client("tdarr", headers, c.IgnoreCert, 12);
         }
 
         static string Base(BarSettings s)

@@ -137,16 +137,11 @@ namespace vShell.Core
     /// </summary>
     public static partial class SeerrClient
     {
-        static HttpClient _http;
-        static string _key = "";
         static string _base = "";
-        static bool _ignoreCert;
-
-        static readonly object HttpGate = new object();
 
         static HttpClient Http(BarSettings s)
         {
-            lock (HttpGate) return HttpLocked(s);
+            return HttpLocked(s);
         }
 
         static HttpClient HttpLocked(BarSettings s)
@@ -155,18 +150,11 @@ namespace vShell.Core
             string b = c.Url.Trim().TrimEnd('/');
             if (b.Length > 0 && !b.Contains("://")) b = "http://" + b;
             string k = c.ApiKeyPlain;
-            bool ignoreCert = c.IgnoreCert;
-            if (_http == null || b != _base || k != _key || ignoreCert != _ignoreCert)
-            {
-                // redirects followed by vShell: the key header never goes to another host
-                var h = new HttpClient(PluginHttp.Handler(ignoreCert)) { Timeout = TimeSpan.FromSeconds(12) };
-                if (k.Length > 0) h.DefaultRequestHeaders.Add("X-Api-Key", k);
-                h.DefaultRequestHeaders.Accept.ParseAdd("application/json");
-                var old = _http;
-                _http = h; _base = b; _key = k; _ignoreCert = ignoreCert;
-                if (old != null) try { old.Dispose(); } catch { }
-            }
-            return _http;
+            _base = b;
+            // one client, made again when the key changes; a redirect to another server goes without the key (PluginHttp)
+            var headers = new Dictionary<string, string> { { "Accept", "application/json" } };
+            if (k.Length > 0) headers["X-Api-Key"] = k;
+            return PluginHttp.Client("seerr", headers, c.IgnoreCert, 12);
         }
 
         public static bool Configured(BarSettings s)

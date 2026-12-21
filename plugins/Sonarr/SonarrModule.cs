@@ -59,7 +59,7 @@ namespace vShell.Ui
             SoView v = SoView.Of(_cfg);
             if (configured) SonarrClient.WantDays(v.Days);
             SonarrSnapshot s = configured ? SonarrClient.Latest : new SonarrSnapshot();
-            string key = (configured ? "c" : "n") + "|" + s.Fetched.Ticks + "|" + s.Error + "|" + SonarrList.Version + "|" + SonarrPosters.Version + "|" + v.Tab + "|" +
+            string key = (configured ? "c" : "n") + "|" + s.Fetched.Ticks + "|" + s.Error + "|" + SonarrList.Version + "|" + PluginImages.Version + "|" + v.Tab + "|" +
                          string.Join(",", v.TabsShown) + "|" + (DateTime.UtcNow.Ticks / TimeSpan.TicksPerMinute);
             if (!force && key == _shownKey) return;
             _shownKey = key;
@@ -244,7 +244,7 @@ namespace vShell.Ui
         {
             double h = Math.Round(w * 1.5);
             var b = new Border { Width = w, Height = h, CornerRadius = new CornerRadius(Math.Max(3, w / 14)), Background = Theme.Faded(t.Fg, 10), VerticalAlignment = VerticalAlignment.Center };
-            ImageSource img = SonarrPosters.Get(url);
+            ImageSource img = PluginImages.Get(url, 92);
             if (img != null) b.Background = new ImageBrush(img) { Stretch = Stretch.UniformToFill };
             else b.Child = new TextBlock
             {
@@ -555,7 +555,7 @@ namespace vShell.Ui
             string err = await SonarrClient.RemoveAsync(mgr.Settings, q, blocklist);
             Waiting.Remove(key);
             Bump();
-            if (err != null) MessageBox.Show("Sonarr: " + err, "Sonarr", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (err != null) Questions.Tell(null, "Sonarr: " + err, "Sonarr", MessageBoxImage.Warning);
         }
 
         // ---- Upcoming ----
@@ -676,7 +676,7 @@ namespace vShell.Ui
         {
             MenuOpen = false;
             string err = await SonarrClient.SearchSeriesAsync(mgr.Settings, m.Id);
-            if (err != null) MessageBox.Show("Sonarr: " + err, "Sonarr", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (err != null) Questions.Tell(null, "Sonarr: " + err, "Sonarr", MessageBoxImage.Warning);
         }
 
         static async void SearchAll(BarManager mgr)
@@ -692,7 +692,7 @@ namespace vShell.Ui
             {
                 Waiting.Remove(key);
                 Bump();
-                MessageBox.Show("Sonarr: " + err, "Sonarr", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Questions.Tell(null, "Sonarr: " + err, "Sonarr", MessageBoxImage.Warning);
                 return;
             }
             Waiting[key] = new Pending { Text = "Searching ✓", Until = DateTime.UtcNow.AddSeconds(key == "all" ? 90 : 60), Done = true };
@@ -701,80 +701,18 @@ namespace vShell.Ui
 
         static void ShowMenu(ContextMenu m, FrameworkElement target)
         {
-            PopupWindow host = Window.GetWindow(target) as PopupWindow;
-            if (host != null) host.Pinned = true;       // the menu must not close the popup
             MenuOpen = true;
-            m.Closed += delegate
-            {
-                if (host != null) host.Pinned = false;
-                Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Input, new Action(delegate { if (!_asking) MenuOpen = false; }));
-            };
-            m.PlacementTarget = target;
-            m.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
-            m.IsOpen = true;
+            PopupWindow.ShowMenu(m, target, delegate { if (!_asking) MenuOpen = false; });
         }
 
         static bool _asking;
 
         static bool Ask(FrameworkElement target, string question)
         {
-            Window owner = target != null ? Window.GetWindow(target) : null;
-            PopupWindow host = owner as PopupWindow;
-            if (host != null) host.Pinned = true;
             _asking = MenuOpen = true;
-            try { return Questions.YesNo(owner, question, "Sonarr") == MessageBoxResult.Yes; }
-            finally { if (host != null) host.Pinned = false; _asking = MenuOpen = false; }
+            try { return Questions.Confirm(target, question, "Sonarr"); }
+            finally { _asking = MenuOpen = false; }
         }
     }
 
-    /// <summary>Posters, downloaded once and kept for the session.</summary>
-    public static class SonarrPosters
-    {
-        static readonly Dictionary<string, ImageSource> Cache = new Dictionary<string, ImageSource>();
-        static readonly HashSet<string> Loading = new HashSet<string>();
-        static readonly Dictionary<string, DateTime> Failed = new Dictionary<string, DateTime>();     // when each failed: asked for again after a few minutes
-        // the posters come from the internet (TMDB / TVDB): vShell's shared client for them, with its User-Agent
-        static HttpClient Http { get { return PluginHttp.Client("posters"); } }
-        /// <summary>Bumped when a poster arrives (lists rebuild).</summary>
-        public static int Version;
-
-        /// <summary>The poster, or null for now (it is fetched and Version bumps when it is here).</summary>
-        public static ImageSource Get(string url)
-        {
-            if (string.IsNullOrEmpty(url)) return null;
-            lock (Cache)
-            {
-                ImageSource img;
-                if (Cache.TryGetValue(url, out img)) return img;
-                DateTime failed;
-                if (Failed.TryGetValue(url, out failed) && DateTime.UtcNow - failed < TimeSpan.FromMinutes(5)) return null;
-                if (!Loading.Add(url)) return null;
-                if (Cache.Count > 400) Cache.Clear();
-            }
-            Task.Run(async delegate
-            {
-                try
-                {
-                    byte[] data = await Http.GetByteArrayAsync(url).ConfigureAwait(false);
-                    var bmp = new BitmapImage();
-                    using (var ms = new MemoryStream(data))
-                    {
-                        bmp.BeginInit();
-                        bmp.CacheOption = BitmapCacheOption.OnLoad;
-                        bmp.DecodePixelWidth = 92;
-                        bmp.StreamSource = ms;
-                        bmp.EndInit();
-                    }
-                    bmp.Freeze();
-                    lock (Cache) { Cache[url] = bmp; Loading.Remove(url); Failed.Remove(url); }
-                }
-                catch
-                {
-                    lock (Cache) { Failed[url] = DateTime.UtcNow; Loading.Remove(url); }
-                }
-                Interlocked.Increment(ref Version);
-            });
-            return null;
-        }
-    }
 }

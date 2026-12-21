@@ -124,7 +124,7 @@ namespace VEncode
             VeSettings c = VeSettings.Of(s);
             if (!c.Configured) { Latest = new VeSnapshot(); _seen = null; _configuredFor = null; return; }
             string id = c.Url + "|" + c.Key;
-            if (_configuredFor != null && _configuredFor != id) { Latest = new VeSnapshot(); _seen = null; Daily.Forget(); }    // another server: start over
+            if (_configuredFor != null && _configuredFor != id) { Latest = new VeSnapshot(); _seen = null; _themeSent = null; Daily.Forget(); }    // another server: start over
             _configuredFor = id;
             if (!Poll.Running) Poll.Start();
             else Poll.PollNow();

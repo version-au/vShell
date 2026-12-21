@@ -296,7 +296,7 @@ namespace vShell.Ui
         {
             MenuOpen = false;
             string err = await JellyfinClient.ControlAsync(s, p.SessionId, command);
-            if (err != null) MessageBox.Show("Jellyfin: " + err, "Jellyfin", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (err != null) Questions.Tell(null, "Jellyfin: " + err, "Jellyfin", MessageBoxImage.Warning);
             System.Threading.Interlocked.Increment(ref Version);
         }
 
@@ -370,17 +370,8 @@ namespace vShell.Ui
 
         static void ShowMenu(ContextMenu m, FrameworkElement target)
         {
-            PopupWindow host = Window.GetWindow(target) as PopupWindow;
-            if (host != null) host.Pinned = true;       // the menu must not close the popup
             MenuOpen = true;
-            m.Closed += delegate
-            {
-                if (host != null) host.Pinned = false;
-                Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Input, new Action(delegate { MenuOpen = false; }));
-            };
-            m.PlacementTarget = target;
-            m.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
-            m.IsOpen = true;
+            PopupWindow.ShowMenu(m, target, delegate { MenuOpen = false; });
         }
     }
 }

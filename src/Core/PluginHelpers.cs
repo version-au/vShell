@@ -87,6 +87,42 @@ namespace vShell.Core
             }
         }
 
+        sealed class Kept { public HttpClient Client; public string Made; }
+        static readonly Dictionary<string, Kept> Own = new Dictionary<string, Kept>();
+
+        /// <summary>
+        /// A plugin's one client for its server, with headers sent on every request (an API key; null = none): the same client every
+        /// time, made again only when the headers, ignoreCert or the timeout change (a new key in Settings). Built on Handler, so a
+        /// redirect to another server goes without the headers. A replaced client is closed a couple of minutes later, so a request
+        /// still on its way isn't cut off.
+        /// </summary>
+        public static HttpClient Client(string name, IDictionary<string, string> headers, bool ignoreCert = false, int timeoutSeconds = 15)
+        {
+            var made = new System.Text.StringBuilder();
+            made.Append(ignoreCert).Append('|').Append(timeoutSeconds);
+            if (headers != null) foreach (KeyValuePair<string, string> kv in headers) made.Append('\n').Append(kv.Key).Append('\n').Append(kv.Value);
+            string key = made.ToString();
+            HttpClient old = null, c;
+            lock (Own)
+            {
+                Kept k;
+                if (Own.TryGetValue(name ?? "", out k) && k.Made == key) return k.Client;
+                if (k != null) old = k.Client;
+                c = new HttpClient(Handler(ignoreCert)) { Timeout = TimeSpan.FromSeconds(Math.Max(1, timeoutSeconds)) };
+                c.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "vShell/" + Updater.CurrentText);
+                if (headers != null)
+                    foreach (KeyValuePair<string, string> kv in headers)
+                    {
+                        if (string.IsNullOrEmpty(kv.Key) || kv.Value == null) continue;
+                        if (kv.Key.Equals("User-Agent", StringComparison.OrdinalIgnoreCase)) c.DefaultRequestHeaders.Remove("User-Agent");
+                        c.DefaultRequestHeaders.TryAddWithoutValidation(kv.Key, kv.Value);
+                    }
+                Own[name ?? ""] = new Kept { Client = c, Made = key };
+            }
+            if (old != null) Task.Delay(TimeSpan.FromMinutes(2)).ContinueWith(delegate { try { old.Dispose(); } catch { } });
+            return c;
+        }
+
         /// <summary>
         /// The handler for a plugin's own HttpClient (`new HttpClient(PluginHttp.Handler(ignoreCert))`) when it puts an API key in a header
         /// of every request: it follows redirects itself (not https -> http), and a redirect to another host - or another port, other than

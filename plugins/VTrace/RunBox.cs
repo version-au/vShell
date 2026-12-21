@@ -19,7 +19,6 @@ namespace VShellVTrace
         sealed class State
         {
             public string Done;
-            public DispatcherTimer Timer;
         }
 
         public static RunAction Parse(string key, string q, BarSettings s)
@@ -33,23 +32,8 @@ namespace VShellVTrace
 
         public static void Rows(RunPanel box, RunAction a)
         {
-            State st = box.PluginState.TryGetValue("vtrace", out object o) ? (State)o : null;
-            if (st == null) { st = new State(); box.PluginState["vtrace"] = st; }
-            if (st.Timer == null)
-            {
-                if (TraceServer.Poll != null) TraceServer.Poll.PollNow();
-                st.Timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-                st.Timer.Tick += delegate
-                {
-                    if (TraceServer.Poll != null) TraceServer.Poll.Want();
-                    RunAction now = RunParser.Parse(box.Text, box.Settings);
-                    if (now.Kind != Kind || !box.IsVisible) { st.Timer.Stop(); st.Timer = null; return; }
-                    int keep = box.Selected;
-                    box.Redraw();
-                    box.Select(keep);
-                };
-                st.Timer.Start();
-            }
+            State st = box.State<State>("vtrace");
+            if (box.KeepFresh(Kind, tick: delegate { if (TraceServer.Poll != null) TraceServer.Poll.Want(); })) if (TraceServer.Poll != null) TraceServer.Poll.PollNow();
             if (TraceServer.Poll != null) TraceServer.Poll.Want();
             VtSnapshot snap = TraceServer.Latest;
             UpSnapshot up = TraceServer.Uptime;          // (asking for it keeps the monitors coming)
@@ -116,11 +100,6 @@ namespace VShellVTrace
             return (l.Date == DateTime.Today ? "today " : l.Date == DateTime.Today.AddDays(-1) ? "yesterday " : l.ToString("ddd d MMM") + " ") + TimeText.Clock(l);
         }
 
-        static void Tint(RunPanel.Row r, Brush b)
-        {
-            try { ((TextBlock)((Grid)r.View.Child).Children[0]).Foreground = b; } catch { }
-        }
-
         static void LookNow(RunPanel box, State st)
         {
             TraceServer.LookNow();
@@ -128,5 +107,7 @@ namespace VShellVTrace
             st.Done = "vTrace is looking at every source ✓";
             box.Redraw();
         }
+
+        static void Tint(RunPanel.Row r, Brush b) { r.Tint(b); }
     }
 }

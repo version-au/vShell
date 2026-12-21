@@ -221,16 +221,13 @@ namespace vShell.Ui
         // =================================================================
         sealed class BoxState
         {
-            public System.Windows.Threading.DispatcherTimer Timer;
             public int SearchGen;
         }
 
         static void Rows(RunPanel box, RunAction a)
         {
-            object o;
             BoxState st;
-            if (box.PluginState.TryGetValue("radarr", out o)) st = (BoxState)o;
-            else { st = new BoxState(); box.PluginState["radarr"] = st; }
+            st = box.State<BoxState>("radarr");
             BarSettings S = box.Settings;
 
             if (a.Query.Length > 0)
@@ -242,20 +239,7 @@ namespace vShell.Ui
                 return;
             }
 
-            if (st.Timer == null)
-            {
-                RadarrClient.Poke();
-                st.Timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-                st.Timer.Tick += delegate
-                {
-                    RunAction now = RunParser.Parse(box.Text, box.Settings);
-                    if (now.Kind != "Radarr" || now.Query.Length > 0 || !box.IsVisible) { st.Timer.Stop(); st.Timer = null; return; }
-                    int keep = box.Selected;
-                    box.Redraw();
-                    box.Select(keep);
-                };
-                st.Timer.Start();
-            }
+            if (box.KeepFresh("Radarr", still: delegate (RunAction now) { return now.Query.Length == 0; })) RadarrClient.Poke();
             if (!RadarrClient.Configured(S)) { box.Status("Set up Radarr on the Plugins page in Settings first."); return; }
             RadarrSnapshot snap = RadarrClient.Latest;
             if (!snap.Ok) { box.Status(snap.Error.Length > 0 ? "Radarr: " + snap.Error : "Asking Radarr…"); return; }
@@ -266,7 +250,7 @@ namespace vShell.Ui
                 if (k++ >= 9) break;
                 RadarrMovie m = q.Movie;
                 RunPanel.Row row = box.AddRow(glyph, m.Name, q.StateText, delegate { box.Remember(box.Text); box.Close(); RunPanel.Open(RadarrClient.MovieUrl(S, m)); }, null);
-                if (q.Problem) ((TextBlock)((Grid)row.View.Child).Children[0]).Foreground = StatusColors.Bad;
+                if (q.Problem) row.Tint(StatusColors.Bad);
             }
             if (snap.Queue.Count > 0)
             {

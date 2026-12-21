@@ -21,6 +21,17 @@ Automatic: `dotnet test tests\vShell.Tests` (145; new: closing writes the notifi
 4. Get a notification (or mark one read), then exit vShell within two seconds (tray › Exit): after starting again the history has it / it is still read. Before, that last change was lost.
 5. %APPDATA%\vShell has no notify-names.json.tmp or notifications.json.tmp left after an exit.
 
+Shared plugin helpers (the plugins should behave exactly as before - 147 tests; new: a plugin's web client is kept until its key changes, a picture is fetched once). None of this has been run in the app.
+
+6. Menus in popups: right-click a row in the popup of Radarr, Sonarr, Seerr, Tdarr, Jellyfin, Downloads, vDeploy, vPatch, vProxy, vEncode and vMediarr. The menu opens at the pointer and the popup stays open while it is; picking something works, and the popup closes as usual when you click away afterwards.
+7. Questions: an action that asks first (Radarr › remove from the queue, Tdarr, Downloads › delete, vEncode, vMediarr, a 3D printer's cancel) shows vShell's question, the popup stays behind it, Yes does it and No doesn't.
+8. Errors: make one fail (stop Radarr, then search from its menu): the message is vShell's own box, not Windows' grey one, on the monitor you are on.
+9. Run box, each keyword (!ko, !radarr, !sonarr, !seerr, !tdarr, !dl, !deploy, !patch, !proxy, !trace, !media, !ve, !ai): the list fills, and keeps itself up to date every few seconds with the selection staying where it is. Type something else: it stops (nothing flickers back).
+10. Run box rows that ask: !patch › a host › Upgrade, and !media › a download › Remove from the queue: Enter once shows "Press Enter again: …" tinted, Enter again does it. Enter once, then Back to the list and into it again: the row has started over.
+11. Run box colours: !patch, !proxy, !trace, !ko rows still have their red / amber / green glyphs.
+12. Posters: Seerr, Radarr, Sonarr and vMediarr lists with posters on show them as before (a moment after the list). With two of those plugins showing the same titles, vshell.log has no more poster traffic than with one.
+13. Change an API key in Settings › Plugins (Radarr, Sonarr, Tdarr, Seerr, Jellyfin, Komodo) to a wrong one and back: the module shows the sign-in error, then data again within a poll or two. UniFi still signs in and lists devices.
+
 ## 0.38.266 - what runs on a machine goes under it, find box in Settings, tests, old terminal settings
 
 Automatic: `dotnet test tests\vShell.Tests` (144: settings clean-up and old settings, backups and recovery, notifications - joining and what goes under a machine, settings bags, the run box, redirects / file names / container names). The find box and the drawing of the lines under a machine have no automatic test and have not been run yet - the steps below are their first test.

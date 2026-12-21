@@ -178,8 +178,6 @@ namespace vShell.Core
         static BarSettings _s;
         static int _busy;
         static DateTime _wanted = DateTime.MinValue, _lastPoll = DateTime.MinValue, _retry = DateTime.MinValue;
-        static HttpClient _http;
-        static string _httpKey = "";
         /// <summary>Komodo before 2.3 calls ListAllContainers "ListAllDockerContainers".</summary>
         static bool _oldContainers;
 
@@ -210,7 +208,6 @@ namespace vShell.Core
                 if (_timer != null) { _timer.Dispose(); _timer = null; }
                 _snap = new KoSnapshot();
             }
-            if (_http != null) { try { _http.Dispose(); } catch { } _http = null; _httpKey = ""; }
         }
 
         public static KoSnapshot Latest
@@ -255,18 +252,9 @@ namespace vShell.Core
         static HttpClient Http(BarSettings s)
         {
             KoSettings k = KoSettings.Of(s);
-            string key = Base(s) + "|" + k.Key + "|" + k.Secret + "|" + k.IgnoreCert;
-            if (_http == null || key != _httpKey)
-            {
-                // redirects followed by vShell: the key header never goes to another host
-                var h = new HttpClient(PluginHttp.Handler(k.IgnoreCert)) { Timeout = TimeSpan.FromSeconds(15) };
-                h.DefaultRequestHeaders.TryAddWithoutValidation("X-Api-Key", k.Key.Trim());
-                h.DefaultRequestHeaders.TryAddWithoutValidation("X-Api-Secret", k.SecretPlain);
-                var old = _http;
-                _http = h; _httpKey = key;
-                if (old != null) try { old.Dispose(); } catch { }
-            }
-            return _http;
+            // one client, made again when the key changes; a redirect to another server goes without the key (PluginHttp)
+            var headers = new Dictionary<string, string> { { "X-Api-Key", k.Key.Trim() }, { "X-Api-Secret", k.SecretPlain } };
+            return PluginHttp.Client("komodo", headers, k.IgnoreCert, 15);
         }
 
         /// <summary>One API call: section = "read" / "execute"; params = a JSON object. Throws with Komodo's own message on failure.</summary>
@@ -737,7 +725,6 @@ namespace vShell.Core
                 try
                 {
                     if (!Configured(s)) return new KeyValuePair<bool, string>(false, "Enter the address, the API key and the secret first.");
-                    _httpKey = "";
                     string ver = "";
                     try { using (JsonDocument d = JsonDocument.Parse(Call(s, "read", "GetVersion", "{}"))) ver = Str(d.RootElement, "version"); } catch (KoException ex) when (ex.Code != 401 && ex.Code != 403) { }
                     KoSnapshot k = Read(s);

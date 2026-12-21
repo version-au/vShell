@@ -328,7 +328,7 @@ namespace vShell.Ui
             string err = await TdarrClient.RequeueAsync(mgr.Settings, f);
             Waiting.Remove(key);
             Bump();
-            if (err != null) MessageBox.Show("Tdarr: " + err, "Tdarr", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (err != null) Questions.Tell(null, "Tdarr: " + err, "Tdarr", MessageBoxImage.Warning);
         }
 
         static async void RequeueAll(BarManager mgr, FrameworkElement target)
@@ -340,7 +340,7 @@ namespace vShell.Ui
             KeyValuePair<int, string> r = await TdarrClient.RequeueAllAsync(mgr.Settings);
             Waiting.Remove("all");
             Bump();
-            if (r.Value != null) MessageBox.Show("Tdarr: " + r.Value, "Tdarr", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (r.Value != null) Questions.Tell(null, "Tdarr: " + r.Value, "Tdarr", MessageBoxImage.Warning);
         }
 
         // ---- running jobs ----
@@ -430,7 +430,7 @@ namespace vShell.Ui
             Waiting[key] = new Pending { Text = "cancelling…", Until = DateTime.UtcNow.AddSeconds(20) };
             Bump();
             string err = await TdarrClient.KillAsync(mgr.Settings, w);
-            if (err != null) { Waiting.Remove(key); Bump(); MessageBox.Show("Tdarr: " + err, "Tdarr", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            if (err != null) { Waiting.Remove(key); Bump(); Questions.Tell(null, "Tdarr: " + err, "Tdarr", MessageBoxImage.Warning); }
         }
 
         // ---- nodes ----
@@ -521,7 +521,7 @@ namespace vShell.Ui
             Waiting[key] = new Pending { Text = pause ? "pausing…" : "resuming…", Until = DateTime.UtcNow.AddSeconds(8) };
             Bump();
             string err = await TdarrClient.PauseAsync(mgr.Settings, n, pause);
-            if (err != null) { Waiting.Remove(key); Bump(); MessageBox.Show("Tdarr: " + err, "Tdarr", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            if (err != null) { Waiting.Remove(key); Bump(); Questions.Tell(null, "Tdarr: " + err, "Tdarr", MessageBoxImage.Warning); }
         }
 
         static async void Limit(BarManager mgr, TdarrNode n, string type, bool more)
@@ -531,7 +531,7 @@ namespace vShell.Ui
             Waiting[key] = new Pending { Text = "changing…", Until = DateTime.UtcNow.AddSeconds(8) };
             Bump();
             string err = await TdarrClient.LimitAsync(mgr.Settings, n, type, more);
-            if (err != null) { Waiting.Remove(key); Bump(); MessageBox.Show("Tdarr: " + err, "Tdarr", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            if (err != null) { Waiting.Remove(key); Bump(); Questions.Tell(null, "Tdarr: " + err, "Tdarr", MessageBoxImage.Warning); }
         }
 
         // ---- library totals ----
@@ -571,29 +571,17 @@ namespace vShell.Ui
 
         static void ShowMenu(ContextMenu m, FrameworkElement target)
         {
-            PopupWindow host = Window.GetWindow(target) as PopupWindow;
-            if (host != null) host.Pinned = true;       // the menu must not close the popup
             MenuOpen = true;
-            m.Closed += delegate
-            {
-                if (host != null) host.Pinned = false;
-                Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Input, new Action(delegate { if (!_asking) MenuOpen = false; }));
-            };
-            m.PlacementTarget = target;
-            m.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
-            m.IsOpen = true;
+            PopupWindow.ShowMenu(m, target, delegate { if (!_asking) MenuOpen = false; });
         }
 
         static bool _asking;
 
         static bool Ask(FrameworkElement target, string question)
         {
-            Window owner = target != null ? Window.GetWindow(target) : null;
-            PopupWindow host = owner as PopupWindow;
-            if (host != null) host.Pinned = true;
             _asking = MenuOpen = true;
-            try { return Questions.YesNo(owner, question, "Tdarr") == MessageBoxResult.Yes; }
-            finally { if (host != null) host.Pinned = false; _asking = MenuOpen = false; }
+            try { return Questions.Confirm(target, question, "Tdarr"); }
+            finally { _asking = MenuOpen = false; }
         }
     }
 }

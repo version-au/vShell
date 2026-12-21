@@ -306,10 +306,7 @@ namespace vShell.Core
     /// </summary>
     public static class SonarrClient
     {
-        static HttpClient _http;
-        static string _key = "", _base = "";
-        static bool _ignoreCert;
-        static readonly object HttpGate = new object();
+        static string _base = "";
 
         static readonly object Gate = new object();
         static SonarrSnapshot _snap = new SonarrSnapshot();
@@ -331,24 +328,13 @@ namespace vShell.Core
 
         static HttpClient Http(BarSettings s)
         {
-            lock (HttpGate)
-            {
-                SoSettings c = SoSettings.Of(s);
-                string b = Base(s);
-                string k = c.ApiKeyPlain;
-                bool ignoreCert = c.IgnoreCert;
-                if (_http == null || b != _base || k != _key || ignoreCert != _ignoreCert)
-                {
-                    // redirects followed by vShell: the key header never goes to another host
-                    var h = new HttpClient(PluginHttp.Handler(ignoreCert)) { Timeout = TimeSpan.FromSeconds(15) };
-                    if (k.Length > 0) h.DefaultRequestHeaders.Add("X-Api-Key", k);
-                    h.DefaultRequestHeaders.Accept.ParseAdd("application/json");
-                    var old = _http;
-                    _http = h; _base = b; _key = k; _ignoreCert = ignoreCert;
-                    if (old != null) try { old.Dispose(); } catch { }
-                }
-                return _http;
-            }
+            SoSettings c = SoSettings.Of(s);
+            string k = c.ApiKeyPlain;
+            _base = Base(s);
+            // one client, made again when the key changes; a redirect to another server goes without the key (PluginHttp)
+            var headers = new Dictionary<string, string> { { "Accept", "application/json" } };
+            if (k.Length > 0) headers["X-Api-Key"] = k;
+            return PluginHttp.Client("sonarr", headers, c.IgnoreCert, 15);
         }
 
         static string Base(BarSettings s)

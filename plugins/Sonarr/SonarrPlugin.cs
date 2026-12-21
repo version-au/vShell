@@ -237,16 +237,13 @@ namespace vShell.Ui
         // =================================================================
         sealed class BoxState
         {
-            public System.Windows.Threading.DispatcherTimer Timer;
             public int SearchGen;
         }
 
         static void Rows(RunPanel box, RunAction a)
         {
-            object o;
             BoxState st;
-            if (box.PluginState.TryGetValue("sonarr", out o)) st = (BoxState)o;
-            else { st = new BoxState(); box.PluginState["sonarr"] = st; }
+            st = box.State<BoxState>("sonarr");
             BarSettings S = box.Settings;
 
             if (a.Query.Length > 0)
@@ -258,20 +255,7 @@ namespace vShell.Ui
                 return;
             }
 
-            if (st.Timer == null)
-            {
-                SonarrClient.Poke();
-                st.Timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-                st.Timer.Tick += delegate
-                {
-                    RunAction now = RunParser.Parse(box.Text, box.Settings);
-                    if (now.Kind != "Sonarr" || now.Query.Length > 0 || !box.IsVisible) { st.Timer.Stop(); st.Timer = null; return; }
-                    int keep = box.Selected;
-                    box.Redraw();
-                    box.Select(keep);
-                };
-                st.Timer.Start();
-            }
+            if (box.KeepFresh("Sonarr", still: delegate (RunAction now) { return now.Query.Length == 0; })) SonarrClient.Poke();
             if (!SonarrClient.Configured(S)) { box.Status("Set up Sonarr on the Plugins page in Settings first."); return; }
             SonarrSnapshot snap = SonarrClient.Latest;
             if (!snap.Ok) { box.Status(snap.Error.Length > 0 ? "Sonarr: " + snap.Error : "Asking Sonarr…"); return; }
@@ -283,7 +267,7 @@ namespace vShell.Ui
                 SonarrSeries m = q.Series;
                 RunPanel.Row row = box.AddRow(glyph, m.Title + (q.Episodes.Count > 0 ? "  " + q.Codes : ""), q.StateText,
                                               delegate { box.Remember(box.Text); box.Close(); RunPanel.Open(SonarrClient.SeriesUrl(S, m)); }, null);
-                if (q.Problem) ((TextBlock)((Grid)row.View.Child).Children[0]).Foreground = StatusColors.Bad;
+                if (q.Problem) row.Tint(StatusColors.Bad);
             }
             if (snap.Queue.Count > 0)
             {

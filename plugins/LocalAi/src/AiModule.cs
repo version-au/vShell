@@ -48,8 +48,7 @@ namespace LocalAi
 
         public static void Rows(RunPanel box, RunAction a)
         {
-            State st = box.PluginState.TryGetValue("localai", out object o) ? (State)o : null;
-            if (st == null) { st = new State(); box.PluginState["localai"] = st; }
+            State st = box.State<State>("localai");
             if (a.Query.Length == 0)
             {
                 if (Plugin.Poll != null) Plugin.Poll.Want();

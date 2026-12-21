@@ -315,12 +315,7 @@ namespace VPatch
         /// <summary>A menu at the pointer; the popup stays open while it's up.</summary>
         void ShowMenu(FrameworkElement target, ContextMenu m)
         {
-            PopupWindow host = Window.GetWindow(target) as PopupWindow;
-            if (host != null) host.Pinned = true;
-            m.Closed += delegate { if (host != null) host.Pinned = false; };
-            m.PlacementTarget = target;
-            m.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
-            m.IsOpen = true;
+            PopupWindow.ShowMenu(m, target);
         }
 
         async void CheckNow(string hostId)

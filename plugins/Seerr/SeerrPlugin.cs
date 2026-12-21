@@ -211,7 +211,6 @@ namespace vShell.Ui
             public bool Armed;              // Decline: Enter once arms it, Enter again does it
             public string Done;             // what the last action did (shown once the list is back)
             public readonly HashSet<int> Handled = new HashSet<int>();
-            public System.Windows.Threading.DispatcherTimer Timer;
             public int SearchGen;
         }
 
@@ -221,10 +220,8 @@ namespace vShell.Ui
 
         static void Rows(RunPanel box, RunAction a)
         {
-            object o;
             BoxState st;
-            if (box.PluginState.TryGetValue("seerr", out o)) st = (BoxState)o;
-            else { st = new BoxState(); box.PluginState["seerr"] = st; }
+            st = box.State<BoxState>("seerr");
             BarSettings S = box.Settings;
 
             if (!ListQuery(a.Query))
@@ -238,20 +235,7 @@ namespace vShell.Ui
             }
 
             bool recent = a.Query.Length > 0;
-            if (st.Timer == null)
-            {
-                SeerrClient.Poke();
-                st.Timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-                st.Timer.Tick += delegate
-                {
-                    RunAction now = RunParser.Parse(box.Text, box.Settings);
-                    if (now.Kind != "Seerr" || !ListQuery(now.Query) || !box.IsVisible) { st.Timer.Stop(); st.Timer = null; st.Req = null; st.Armed = false; return; }
-                    int keep = box.Selected;
-                    box.Redraw();
-                    box.Select(keep);
-                };
-                st.Timer.Start();
-            }
+            if (box.KeepFresh("Seerr", still: delegate (RunAction now) { return ListQuery(now.Query); }, stopped: delegate { st.Req = null; st.Armed = false; })) SeerrClient.Poke();
             if (!SeerrClient.Configured(S)) { box.Status("Set up Seerr on the Plugins page in Settings first."); return; }
             SeerrSnapshot snap = SeerrClient.Latest;
             if (!snap.Ok) { box.Status(snap.Error.Length > 0 ? "Seerr: " + snap.Error : "Asking Seerr…"); return; }
@@ -318,7 +302,7 @@ namespace vShell.Ui
                     st.Req = req; st.Armed = false;
                     box.Redraw();
                 }, null);
-                if (pending.Count > 0) ((TextBlock)((Grid)row.View.Child).Children[0]).Foreground = SeerrList.Busy;
+                if (pending.Count > 0) row.Tint(SeerrList.Busy);
             }
             string done = st.Done;
             st.Done = null;

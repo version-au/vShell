@@ -108,7 +108,7 @@ namespace VMediarr
             VmSnapshot s = Plugin.Latest;
             VmView v = VmView.Of(_cfg);
             // rebuilt when vMediarr's answer, a view-only change (tab, a button pressed, a list or poster arriving), the settings or the minute change
-            string key = MediaList.Version + "|" + VmPosters.Version + "|" + v.Tab + "|" + v.Upcoming + "|" + string.Join(",", v.TabsShown) + "|" + v.Count + "|" + v.Posters + "|" +
+            string key = MediaList.Version + "|" + PluginImages.Version + "|" + v.Tab + "|" + v.Upcoming + "|" + string.Join(",", v.TabsShown) + "|" + v.Count + "|" + v.Posters + "|" +
                          v.PosterRows + "|" + v.ShowOpen + "|" + _cfg.Title + "|" + (DateTime.UtcNow.Ticks / TimeSpan.TicksPerMinute);
             key += "|" + Sig(s);
             if (!force && key == _shown) return;
@@ -289,7 +289,7 @@ namespace VMediarr
         static FrameworkElement Poster(Theme t, string url, bool series, double w)
         {
             var b = new Border { Width = w, Height = Math.Round(w * 1.5), CornerRadius = new CornerRadius(Math.Max(3, w / 14)), Background = Theme.Faded(t.Fg, 10), VerticalAlignment = VerticalAlignment.Center };
-            ImageSource img = VmPosters.Get(url);
+            ImageSource img = PluginImages.Get(url, 140);
             if (img != null) b.Background = new ImageBrush(img) { Stretch = Stretch.UniformToFill };
             else b.Child = new TextBlock
             {
@@ -952,28 +952,15 @@ namespace VMediarr
 
         static void ShowMenu(ContextMenu m, FrameworkElement target)
         {
-            if (target == null || PresentationSource.FromVisual(target) == null) { m.Placement = PlacementMode.MousePoint; m.IsOpen = true; return; }
-            PopupWindow host = Window.GetWindow(target) as PopupWindow;
-            if (host != null) host.Pinned = true;
             MenuOpen = true;
-            m.Closed += delegate
-            {
-                if (host != null) host.Pinned = false;
-                Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Input, new Action(delegate { if (!_asking) MenuOpen = false; }));
-            };
-            m.PlacementTarget = target;
-            m.Placement = PlacementMode.MousePoint;
-            m.IsOpen = true;
+            PopupWindow.ShowMenu(m, target, delegate { if (!_asking) MenuOpen = false; });
         }
 
         static bool Ask(FrameworkElement target, string question)
         {
-            Window owner = target != null ? Window.GetWindow(target) : null;
-            PopupWindow host = owner as PopupWindow;
-            if (host != null) host.Pinned = true;
             _asking = MenuOpen = true;
-            try { return Questions.YesNo(owner is PopupWindow ? owner : null, question, "vMediarr") == MessageBoxResult.Yes; }
-            finally { if (host != null) host.Pinned = false; _asking = MenuOpen = false; }
+            try { return Questions.Confirm(target, question, "vMediarr"); }
+            finally { _asking = MenuOpen = false; }
         }
 
         static void Tell(FrameworkElement target, string text)
@@ -987,56 +974,6 @@ namespace VMediarr
         }
     }
 
-    /// <summary>Posters (TMDB's small ones), downloaded once and kept for the session.</summary>
-    public static class VmPosters
-    {
-        static readonly Dictionary<string, ImageSource> Cache = new Dictionary<string, ImageSource>();
-        static readonly HashSet<string> Loading = new HashSet<string>();
-        static readonly Dictionary<string, DateTime> Failed = new Dictionary<string, DateTime>();     // when each failed: asked for again after a few minutes
-        // from the internet (TMDB): vShell's shared client for posters, with its User-Agent
-        static HttpClient Http { get { return PluginHttp.Client("posters"); } }
-        /// <summary>Bumped when a poster arrives (the views rebuild).</summary>
-        public static int Version;
-
-        /// <summary>The poster, or null for now (it's fetched and Version bumps when it's here).</summary>
-        public static ImageSource Get(string url)
-        {
-            if (string.IsNullOrEmpty(url)) return null;
-            lock (Cache)
-            {
-                ImageSource img;
-                if (Cache.TryGetValue(url, out img)) return img;
-                DateTime failed;
-                if (Failed.TryGetValue(url, out failed) && DateTime.UtcNow - failed < TimeSpan.FromMinutes(5)) return null;
-                if (!Loading.Add(url)) return null;
-                if (Cache.Count > 400) Cache.Clear();
-            }
-            Task.Run(async delegate
-            {
-                try
-                {
-                    byte[] data = await Http.GetByteArrayAsync(url).ConfigureAwait(false);
-                    var bmp = new BitmapImage();
-                    using (var ms = new MemoryStream(data))
-                    {
-                        bmp.BeginInit();
-                        bmp.CacheOption = BitmapCacheOption.OnLoad;
-                        bmp.DecodePixelWidth = 140;
-                        bmp.StreamSource = ms;
-                        bmp.EndInit();
-                    }
-                    bmp.Freeze();
-                    lock (Cache) { Cache[url] = bmp; Loading.Remove(url); Failed.Remove(url); }
-                }
-                catch
-                {
-                    lock (Cache) { Failed[url] = DateTime.UtcNow; Loading.Remove(url); }
-                }
-                Interlocked.Increment(ref Version);
-            });
-            return null;
-        }
-    }
 
     /// <summary>
     /// The poster grid (as the Seerr plugin's): "How many" posters spread over the set rows; with a set width (a widget you've sized) each

@@ -22,7 +22,6 @@ namespace VProxy
             public string Item;          // the host whose actions are shown (its id), null = the list
             public string ItemQuery;
             public string Done;
-            public DispatcherTimer Timer;
         }
 
         public static RunAction Parse(string key, string q, BarSettings s)
@@ -40,23 +39,8 @@ namespace VProxy
 
         public static void Rows(RunPanel box, RunAction a)
         {
-            State st = box.PluginState.TryGetValue("vproxy", out object o) ? (State)o : null;
-            if (st == null) { st = new State(); box.PluginState["vproxy"] = st; }
-            if (st.Timer == null)
-            {
-                Plugin.RefreshNow();
-                st.Timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-                st.Timer.Tick += delegate
-                {
-                    if (Plugin.Poll != null) Plugin.Poll.Want();
-                    RunAction now = RunParser.Parse(box.Text, box.Settings);
-                    if (now.Kind != Kind || !box.IsVisible) { st.Timer.Stop(); st.Timer = null; st.Item = null; return; }
-                    int keep = box.Selected;
-                    box.Redraw();
-                    box.Select(keep);
-                };
-                st.Timer.Start();
-            }
+            State st = box.State<State>("vproxy");
+            if (box.KeepFresh(Kind, tick: delegate { if (Plugin.Poll != null) Plugin.Poll.Want(); }, stopped: delegate { st.Item = null; })) Plugin.RefreshNow();
             if (Plugin.Poll != null) Plugin.Poll.Want();
             VxSnapshot snap = Plugin.Latest;
             if (!snap.Checked) { box.Status("Asking vProxy…"); return; }
@@ -95,7 +79,7 @@ namespace VProxy
                     if (q.Length > 0) { box.Remember(box.Text); box.Close(); Plugin.Open(Plugin.SiteUrl(h)); return; }
                     st.Item = h.Id; st.ItemQuery = q; box.Redraw();
                 }, null);
-                Tint(r, h.Down ? StatusColors.Bad : h.Lost.Length > 0 ? StatusColors.Warn : !h.On || h.Away ? (Brush)t.FgDim : StatusColors.Good);
+                r.Tint(h.Down ? StatusColors.Bad : h.Lost.Length > 0 ? StatusColors.Warn : !h.On || h.Away ? (Brush)t.FgDim : StatusColors.Good);
             }
             if (q.Length > 0 && hits.Count > 0)
             {
@@ -108,7 +92,7 @@ namespace VProxy
                 {
                     RunPanel.Row r = box.AddRow("", "Certificate for " + c.Domain, !c.Has ? "not got yet" + (c.Problem.Length > 0 ? " - " + c.Problem : "") : c.Staging ? "a test certificate" : "ends in " + c.DaysLeft + " days",
                                                 delegate { box.Remember(box.Text); box.Close(); Plugin.Open(Plugin.HomeUrl("/certificate")); }, null);
-                    Tint(r, StatusColors.Warn);
+                    r.Tint(StatusColors.Warn);
                 }
                 box.AddRow("", "Check every app now", null, delegate { Check(box, st); }, null);
                 box.AddRow("", "Open vProxy", null, delegate { box.Remember(box.Text); box.Close(); Plugin.Open(Plugin.HomeUrl()); }, null);
@@ -120,11 +104,6 @@ namespace VProxy
             if (q.Length > 0) box.Status(lead + (hits.Count == 0 ? "No host in vProxy is called anything like " + q + "." : "Enter: open the site" + (hits.Count > 8 ? "  ·  " + (hits.Count - 8) + " more - type more of the name" : "")));
             else box.Status(lead + (hits.Count == 0 ? "Every app answers" : "Enter: its actions") + "  ·  !" + bang + " name opens a host  ·  " + Plugin.Summary(snap));
             box.Select(0);
-        }
-
-        static void Tint(RunPanel.Row r, Brush b)
-        {
-            try { ((TextBlock)((Grid)r.View.Child).Children[0]).Foreground = b; } catch { }
         }
 
         static async void Check(RunPanel box, State st)

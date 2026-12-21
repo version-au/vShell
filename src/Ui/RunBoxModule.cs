@@ -8,6 +8,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using vShell.Core;
 
 namespace vShell.Ui
@@ -530,6 +531,13 @@ namespace vShell.Ui
         public sealed class Row
         {
             [PluginApi] public Border View;
+            /// <summary>The colour of the row's glyph (red for something down, green for fine).</summary>
+            [PluginApi] public void Tint(Brush colour)
+            {
+                var g = View != null ? View.Child as Grid : null;
+                var glyph = g != null && g.Children.Count > 0 ? g.Children[0] as TextBlock : null;
+                if (glyph != null && colour != null) glyph.Foreground = colour;
+            }
             public Action Run;
             public string Complete;      // what Tab puts in the box
             public string Command;       // a palette command's key
@@ -559,6 +567,80 @@ namespace vShell.Ui
         /// <summary>Still showing what the plugin put there after Hold (false once the text changed).</summary>
         [PluginApi] public bool Held { get { return _held; } }
         [PluginApi] public void AddElement(UIElement e) { _list.Children.Add(e); }
+
+        /// <summary>A plugin's own state for this box, made the first time it is asked for (PluginState[key]).</summary>
+        [PluginApi] public T State<T>(string key) where T : class, new()
+        {
+            object o;
+            T st = PluginState.TryGetValue(key, out o) ? o as T : null;
+            if (st == null) { st = new T(); PluginState[key] = st; }
+            return st;
+        }
+
+        readonly Dictionary<string, DispatcherTimer> _fresh = new Dictionary<string, DispatcherTimer>();
+
+        /// <summary>
+        /// Keeps a keyword's rows up to date while they show: every few seconds the list is filled again (the selection kept), until the
+        /// box shows another kind of action, closes, or still says no. Call it each time the rows are filled; true = it has just started
+        /// (ask the server now). tick runs before each refill (keep a Poller wanted), stopped once when it ends.
+        /// </summary>
+        [PluginApi] public bool KeepFresh(string kind, Func<RunAction, bool> still = null, Action tick = null, Action stopped = null, double seconds = 3)
+        {
+            if (string.IsNullOrEmpty(kind) || _fresh.ContainsKey(kind)) return false;
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(Math.Max(1, seconds)) };
+            t.Tick += delegate
+            {
+                bool go = false;
+                try
+                {
+                    if (tick != null) tick();
+                    RunAction now = RunParser.Parse(Text, S);
+                    go = now.Kind == kind && IsVisible && (still == null || still(now));
+                }
+                catch (Exception ex) { Log.Write("Run box (" + kind + "): " + ex.Message); }
+                if (!go)
+                {
+                    t.Stop();
+                    _fresh.Remove(kind);
+                    try { if (stopped != null) stopped(); } catch { }
+                    return;
+                }
+                int keep = _sel;
+                Suggest();
+                Select(keep);
+            };
+            _fresh[kind] = t;
+            t.Start();
+            return true;
+        }
+
+        string _armed;
+        bool _armedShown;
+
+        /// <summary>
+        /// A row that asks first: Enter once turns it into "Press Enter again: what", Enter again runs it. key names the action (unique
+        /// among the rows). It is forgotten as soon as a fill of the list doesn't show that row.
+        /// </summary>
+        [PluginApi] public Row AddConfirmRow(string key, string glyph, string text, string what, Action run)
+        {
+            bool armed = _armed != null && _armed == key;
+            if (armed) _armedShown = true;
+            Row r = AddRow(glyph, armed ? "Press Enter again: " + what : text, armed ? "confirm" : null, delegate
+            {
+                if (_armed != key)
+                {
+                    _armed = key; _armedShown = true;
+                    int keep = _sel;
+                    Suggest();
+                    Select(keep);
+                    return;
+                }
+                _armed = null;
+                if (run != null) run();
+            }, null);
+            if (armed) r.View.Background = Theme.Faded(_t.MainAccent, 25);
+            return r;
+        }
 
         /// <summary>box = the run box module's own text box (only the list is shown here); null = a box of its own on top.</summary>
         public RunPanel(BarManager mgr, Theme t, double width, Action close, TextBox box)
@@ -713,6 +795,8 @@ namespace vShell.Ui
         // =================================================================
         void Suggest()
         {
+            if (!_armedShown) _armed = null;        // the row that asked wasn't in the last fill: it starts over
+            _armedShown = false;
             _rows.Clear();
             _list.Children.Clear();
             Status(null);

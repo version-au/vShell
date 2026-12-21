@@ -330,12 +330,9 @@ namespace vShell.Ui
         /// <summary>Ask first (on top of everything when this is in a widget); the popup stays open meanwhile.</summary>
         bool Ask(string question)
         {
-            Window owner = Window.GetWindow(this);
-            var host = owner as PopupWindow;
-            if (host != null) host.Pinned = true;
             _menuOpen = true;
-            try { return Questions.YesNo(owner, question, "3D printer") == MessageBoxResult.Yes; }
-            finally { if (host != null) host.Pinned = false; _menuOpen = false; }
+            try { return Questions.Confirm(this, question, "3D printer"); }
+            finally { _menuOpen = false; }
         }
 
         /// <summary>Run an action; its error (if any) is shown.</summary>

@@ -759,7 +759,7 @@ namespace vShell.Ui
             if (typed == null) return;
             if (typed.Trim() != g.VmId.ToString())
             {
-                MessageBox.Show("Nothing was deleted: the ID you typed doesn't match " + g.VmId + ".", "Proxmox", MessageBoxButton.OK, MessageBoxImage.Information);
+                Questions.Tell(null, "Nothing was deleted: the ID you typed doesn't match " + g.VmId + ".", "Proxmox", MessageBoxImage.Information);
                 return;
             }
 
@@ -777,7 +777,7 @@ namespace vShell.Ui
                     Waiting.Remove(g.Id);
                     _waitingVersion++;
                     Refresh();
-                    MessageBox.Show(err, "Proxmox", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    Questions.Tell(null, err, "Proxmox", MessageBoxImage.Warning);
                 }));
             });
         }
@@ -813,7 +813,7 @@ namespace vShell.Ui
                     Waiting.Remove(g.Id);
                     _waitingVersion++;
                     Refresh();
-                    MessageBox.Show(err, "Proxmox", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    Questions.Tell(null, err, "Proxmox", MessageBoxImage.Warning);
                 }));
             });
         }

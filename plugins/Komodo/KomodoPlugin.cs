@@ -189,15 +189,12 @@ namespace vShell.Ui
             public KoItem Item;          // the item whose actions are shown (null = the list)
             public string ItemQuery;     // ... for this query (typing something else goes back to the list)
             public string Armed;         // an action that asks first: Enter once arms it, Enter again does it
-            public System.Windows.Threading.DispatcherTimer Timer;
         }
 
         static void Rows(RunPanel box, RunAction a)
         {
-            object o;
             BoxState st;
-            if (box.PluginState.TryGetValue("komodo", out o)) st = (BoxState)o;
-            else { st = new BoxState(); box.PluginState["komodo"] = st; }
+            st = box.State<BoxState>("komodo");
             BarSettings S = box.Settings;
             Theme t = box.Theme;
 
@@ -208,20 +205,7 @@ namespace vShell.Ui
                 if (q.StartsWith(w, StringComparison.OrdinalIgnoreCase)) { logs = true; q = q.Substring(w.Length).Trim(); break; }
             if (q.Equals("logs", StringComparison.OrdinalIgnoreCase) || q.Equals("log", StringComparison.OrdinalIgnoreCase)) { logs = true; q = ""; }
             KoSnapshot snap = Komodo.Latest;
-            if (st.Timer == null)
-            {
-                Komodo.Poke();
-                st.Timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-                st.Timer.Tick += delegate
-                {
-                    RunAction now = RunParser.Parse(box.Text, box.Settings);
-                    if (now.Kind != "Komodo" || !box.IsVisible) { st.Timer.Stop(); st.Timer = null; st.Item = null; return; }
-                    int keep = box.Selected;
-                    box.Redraw();
-                    box.Select(keep);
-                };
-                st.Timer.Start();
-            }
+            if (box.KeepFresh("Komodo", stopped: delegate { st.Item = null; })) Komodo.Poke();
             if (!Komodo.Configured(S)) { box.Status("Set up Komodo on the Plugins page in Settings first."); return; }
             if (!snap.Ok) { box.Status(snap.Error.Length > 0 ? "Komodo: " + snap.Error : "Asking Komodo…"); return; }
             if (st.Item != null && st.ItemQuery != q) st.Item = null;
@@ -289,8 +273,8 @@ namespace vShell.Ui
                     st.Item = item; st.ItemQuery = q; st.Armed = null;
                     box.Redraw();
                 }, null);
-                if (it.Health == "bad") ((TextBlock)((Grid)r.View.Child).Children[0]).Foreground = StatusColors.Bad;
-                else if (it.Health == "good") ((TextBlock)((Grid)r.View.Child).Children[0]).Foreground = StatusColors.Good;
+                if (it.Health == "bad") r.Tint(StatusColors.Bad);
+                else if (it.Health == "good") r.Tint(StatusColors.Good);
             }
             int running = snap.Containers.FindAll(delegate (KoItem c) { return c.Running; }).Count;
             if (hits.Count == 0) box.Status(q.Length > 0 ? "Nothing in Komodo matches " + q + "." : "No problems - " + running + " containers running.");

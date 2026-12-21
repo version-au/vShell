@@ -619,7 +619,7 @@ namespace vShell.Ui
                     Waiting.Remove(key);
                     Version++;
                     changed();
-                    MessageBox.Show(task.Result, "Komodo", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    Questions.Tell(null, task.Result, "Komodo", MessageBoxImage.Warning);
                 }));
             });
         }

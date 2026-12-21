@@ -608,27 +608,15 @@ namespace vShell.Ui
 
         static void ShowMenu(ContextMenu m, FrameworkElement target)
         {
-            PopupWindow host = Window.GetWindow(target) as PopupWindow;
-            if (host != null) host.Pinned = true;       // the menu must not close the popup
             MenuOpen = true;
-            m.Closed += delegate
-            {
-                if (host != null) host.Pinned = false;
-                System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, new Action(delegate { if (!_asking) MenuOpen = false; }));
-            };
-            m.PlacementTarget = target;
-            m.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
-            m.IsOpen = true;
+            PopupWindow.ShowMenu(m, target, delegate { if (!_asking) MenuOpen = false; });
         }
 
         static bool Ask(FrameworkElement target, string question)
         {
-            Window owner = target != null ? Window.GetWindow(target) : null;
-            PopupWindow host = owner as PopupWindow;
-            if (host != null) host.Pinned = true;
             _asking = MenuOpen = true;
-            try { return Questions.YesNo(owner, question, "Downloads") == MessageBoxResult.Yes; }
-            finally { if (host != null) host.Pinned = false; _asking = MenuOpen = false; }
+            try { return Questions.Confirm(target, question, "Downloads"); }
+            finally { _asking = MenuOpen = false; }
         }
     }
 

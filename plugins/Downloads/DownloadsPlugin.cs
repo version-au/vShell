@@ -215,32 +215,17 @@ namespace vShell.Ui
         // =================================================================
         // The run box: !qb / !sab lists, adding a magnet / .torrent / .nzb
         // =================================================================
-        sealed class BoxState { public System.Windows.Threading.DispatcherTimer Timer; }
+        sealed class BoxState { }
 
         /// <summary>The client's downloads matching the query, live (every 2 s); Enter / click pauses or resumes one.</summary>
         static void ListRows(RunPanel box, RunAction a)
         {
-            object o;
             BoxState st;
-            if (box.PluginState.TryGetValue("downloads", out o)) st = (BoxState)o;
-            else { st = new BoxState(); box.PluginState["downloads"] = st; }
+            st = box.State<BoxState>("downloads");
             string client = a.Target, q = a.Query;
             DlSnapshot snap = Downloads.Latest;
             DlClientState c = client == "SABnzbd" ? snap.Sab : snap.Qb;
-            if (st.Timer == null)
-            {
-                Downloads.Poke();
-                st.Timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-                st.Timer.Tick += delegate
-                {
-                    RunAction now = RunParser.Parse(box.Text, box.Settings);
-                    if (now.Kind != "DlList" || !box.IsVisible) { st.Timer.Stop(); st.Timer = null; return; }
-                    int keep = box.Selected;
-                    box.Redraw();
-                    box.Select(keep);
-                };
-                st.Timer.Start();
-            }
+            if (box.KeepFresh("DlList", seconds: 2)) Downloads.Poke();
             if (!c.Configured) { box.Status("Set up " + client + " on the Plugins page in Settings first."); return; }
             if (!c.Ok) { box.Status(c.Error.Length > 0 ? client + ": " + c.Error : "Asking " + client + "…"); return; }
 

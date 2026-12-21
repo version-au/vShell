@@ -247,4 +247,14 @@ section (`NotifySection`, `KindPick`) + `Notify.Kinds` keys + `NotifyWatch.Hook`
   (the 2 s delayed save, and `NotifyNames` through a temp file). Still open from that review (not asked for): UI-thread file /
   wallpaper work, the first LHM read, TaskList's icon waits, no UI-stall watchdog, a failed settings save only logged,
   `TaskbarModule._iconRetry`, endless 401 retries, build.cmd upload checks, log windows outliving their plugin.
+- **Shared plugin helpers** (0.38.267, V chose them from the duplication review: plugin API, still version 2): use these in a new
+  plugin instead of copying another's code. `PopupWindow.ShowMenu(menu, target, closed)` (pins the popup while the menu is open),
+  `Questions.Confirm(from, question, title)` / `Questions.Tell(from, text, title, icon)` (from = a FrameworkElement; `Tell(null, …)`
+  is the Window form - never `MessageBox`); run box: `box.State<T>(key)`, `box.KeepFresh(kind, still, tick, stopped, seconds)`,
+  `box.AddConfirmRow(key, glyph, text, what, run)` (the armed row is forgotten when a fill doesn't show it), `row.Tint(brush)`;
+  `PluginImages.Get(url, decodeWidth)` / `.Version` (one poster store for all, src/Ui/PluginImages.cs); `PluginHttp.Client(name,
+  headers, ignoreCert, timeoutSeconds)` (one client per name, made again when the headers change, the old one closed 2 min later).
+  Not moved: Komodo's / vDeploy's / Seerr's inline "Press Enter again" rows (they mix asking and not asking), the printers' client
+  (one per printer, closed with it). Still copied, V hasn't asked: the vSuite server client (7 plugins), the log windows, the module
+  shell, Radarr / Sonarr as twins. vDash has no start-over on a new address.
 - vShell is per-monitor DPI aware; window positions are device pixels (Win32), WPF sizes are DIPs.

@@ -391,9 +391,13 @@ PluginHost :: void OnSettings(Action<BarSettings>)
 PluginHost :: void SetUpWhen(Func<BarSettings, bool>)
 PluginHttp (static class)
 PluginHttp :: static HttpClient Client(string, bool?, int?, bool?)
+PluginHttp :: static HttpClient Client(string, IDictionary<string, string>, bool?, int?)
 PluginHttp :: static HttpMessageHandler Handler(bool?)
 PluginHttp :: static Task<HttpResponseMessage> GetFollowAsync(HttpClient, string, IDictionary<string, string>?, CancellationToken?)
 PluginHttp :: static Task<string> GetStringAsync(HttpClient, string, IDictionary<string, string>?, CancellationToken?)
+PluginImages (static class)
+PluginImages :: static ImageSource Get(string, int)
+PluginImages :: static int Version { get; }
 PluginModule (class)
 PluginModule :: Action<SettingsWindow.SettingsPage, ModuleConfig> Settings
 PluginModule :: Func<BarManager, IModuleHost, ModuleConfig, FrameworkElement> Create
@@ -428,6 +432,7 @@ PopupWindow :: bool IsOpen { get; }
 PopupWindow :: bool Pinned { get; set; }
 PopupWindow :: double ContentRoom()
 PopupWindow :: new(BarManager, IModuleHost, FrameworkElement, Theme, FrameworkElement)
+PopupWindow :: static void ShowMenu(ContextMenu, FrameworkElement, Action?)
 PopupWindow :: void CloseSafe()
 PopupWindow :: void SetContent(FrameworkElement)
 PopupWindow :: void UseWidgetStyle(Theme, WidgetStyle)
@@ -438,7 +443,9 @@ Questions (static class)
 Questions :: static MessageBoxResult Ask(Window, string, string, MessageBoxButton, MessageBoxImage, MessageBoxResult)
 Questions :: static MessageBoxResult YesNo(Window, string, string)
 Questions :: static MessageBoxResult YesNo(Window, string, string, MessageBoxImage)
+Questions :: static bool Confirm(FrameworkElement, string, string)
 Questions :: static void Own(Window, Window)
+Questions :: static void Tell(FrameworkElement, string, string, MessageBoxImage?)
 Questions :: static void Tell(Window, string, string)
 Questions :: static void Tell(Window, string, string, MessageBoxImage)
 RunAction (class)
@@ -449,9 +456,12 @@ RunAction :: string Kind
 RunAction :: string Query
 RunAction :: string Target
 RunPanel :: BarSettings Settings { get; }
+RunPanel :: RunPanel.Row AddConfirmRow(string, string, string, string, Action)
 RunPanel :: RunPanel.Row AddRow(string, string, string, Action, string)
+RunPanel :: T State<1>(string)
 RunPanel :: Theme Theme { get; }
 RunPanel :: bool Held { get; }
+RunPanel :: bool KeepFresh(string, Func<RunAction, bool>?, Action?, Action?, double?)
 RunPanel :: int Selected { get; }
 RunPanel :: readonly Dictionary<string, object> PluginState
 RunPanel :: static void Open(string)
@@ -464,6 +474,7 @@ RunPanel :: void Remember(string)
 RunPanel :: void Select(int)
 RunPanel :: void Status(string)
 RunPanel+Row :: Border View
+RunPanel+Row :: void Tint(Brush)
 RunParser :: static RunAction Parse(string, BarSettings)
 Secret (static class)
 Secret :: static bool IsProtected(string)

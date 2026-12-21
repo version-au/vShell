@@ -8,6 +8,10 @@ Newest first. The heading must start with `## ` and the version number exactly a
 - One module failing no longer stops every other module from updating.
 - Pointing the vDeploy 2.2.1, vPatch 1.3.1, vProxy 1.4.1, vMediarr 1.3.2 or vTrace 2.3.1 plugin at another server starts it afresh: no old notifications, and the new server gets vShell's colours.
 - A notification that arrived (or was marked read) just before vShell closed is no longer lost.
+- Error messages from the Radarr, Sonarr, Seerr, Tdarr, Jellyfin, Komodo and Proxmox plugins use vShell's own look, on the right monitor.
+- Posters are downloaded and kept once for all plugins, not once per plugin.
+- A new vEncode server gets vShell's colours straight away (vEncode plugin 1.0.1).
+- For plugin makers: shared helpers for menus and questions in popups, run box rows, pictures and a plugin's web client.
 
 ## 0.38.266 · pre-release
 

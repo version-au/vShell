@@ -219,8 +219,6 @@ namespace vShell.Core
         static PrSnapshot _pro = new PrSnapshot();
         static DateTime _netWanted = DateTime.MinValue, _proWanted = DateTime.MinValue, _netPoll = DateTime.MinValue, _proPoll = DateTime.MinValue, _detailsPoll = DateTime.MinValue;
         static string _siteId = "";
-        static HttpClient _http;
-        static string _httpKey = "";
         static readonly List<PrEvent> _events = new List<PrEvent>();
         static readonly Dictionary<string, UnDevice> _details = new Dictionary<string, UnDevice>();
         static Thread _wsThread;
@@ -281,16 +279,8 @@ namespace vShell.Core
 
         static HttpClient Http(BarSettings s)
         {
-            string key = Base(s) + "|" + UnSettings.Of(s).IgnoreCert;
-            if (_http == null || key != _httpKey)
-            {
-                // redirects followed by vShell: the key header never goes to another host
-                var h = new HttpClient(PluginHttp.Handler(UnSettings.Of(s).IgnoreCert)) { Timeout = TimeSpan.FromSeconds(15) };
-                var old = _http;
-                _http = h; _httpKey = key;
-                if (old != null) try { old.Dispose(); } catch { }
-            }
-            return _http;
+            // one client for the run (PluginHttp): the key goes with each request, and never along a redirect to another server
+            return PluginHttp.Client("unifi", null, UnSettings.Of(s).IgnoreCert, 15);
         }
 
         /// <summary>GET a JSON path under /proxy/network/integration or /proxy/protect/integration with that app's key.</summary>

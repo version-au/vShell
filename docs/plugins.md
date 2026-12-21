@@ -240,7 +240,16 @@ public sealed class MyServers : TilesModule
   it on `PluginHttp.Handler(ignoreCert)` (vShell 0.38.266): `new HttpClient(PluginHttp.Handler(ignoreCert))`. It follows redirects
   itself (not https -> http), and a redirect to another host or port gets the request without your headers and without its body.
   .NET's own handler sends every header but Authorization wherever the server points. `PluginHttp.Client` with `followRedirects: true`
-  is built on it too.
+  is built on it too. Simpler still (vShell 0.38.267): `PluginHttp.Client(name, headers, ignoreCert, timeoutSeconds)` - your one
+  client with those headers on every request, built on that handler and made again only when the headers (a new key) change.
+- `PluginImages.Get(url, decodeWidth)` (0.38.267) - a picture from the internet for a list (a poster): null for now, fetched once in
+  the background and kept for the session; `PluginImages.Version` goes up when one arrives - put it in the list's signature.
+- `PopupWindow.ShowMenu(menu, target, closed)` (0.38.267) - opens a `ContextMenu` at the pointer and keeps the popup `target` sits in
+  open meanwhile. `Questions.Confirm(from, question, title)` (true = Yes) and `Questions.Tell(from, text, title, icon)` ask from a
+  module the same way. Use these, never `MessageBox`.
+- Run box rows (0.38.267): `box.State<T>(key)` (your state for this box), `box.KeepFresh(kind, still, tick, stopped, seconds)` (fills
+  the list again every few seconds while your keyword shows; true = just started), `box.AddConfirmRow(key, glyph, text, what, run)`
+  (Enter, then "Press Enter again: what"), `row.Tint(brush)` (the glyph's colour).
 - `Poller(name, poll, fast, slow)` - polls in the background: fast while a module calls `Want()` (for 30 s after), slow otherwise
   (notifications), `PollNow()` after a change. `Start` / `Stop`.
 - `JsonValue.Num / Str / Bool(element, name)` - values from JSON without the checks (NaN / "" when missing).

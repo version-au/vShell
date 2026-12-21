@@ -22,10 +22,8 @@ namespace VMediarr
         sealed class State
         {
             public string Item;          // "r12" a request / "q34" a download whose actions are shown, null = the list
-            public string Armed;         // an action that asks first: Enter once arms it, again does it
             public string Done;          // what the last action did (shown once, with the list)
             public readonly HashSet<string> Handled = new HashSet<string>();
-            public DispatcherTimer Timer;
             public int SearchGen;
         }
 
@@ -40,14 +38,13 @@ namespace VMediarr
 
         public static void Rows(RunPanel box, RunAction a)
         {
-            State st = box.PluginState.TryGetValue("vmediarr", out object o) ? (State)o : null;
-            if (st == null) { st = new State(); box.PluginState["vmediarr"] = st; }
+            State st = box.State<State>("vmediarr");
             if (!VmSettings.Of(box.Settings).Configured) { box.Status("Set up vMediarr on the Plugins page in Settings first."); return; }
 
             if (a.Query.Length > 0)
             {
                 // a title: Enter searches (the results, with posters, replace the list)
-                st.Item = null; st.Armed = null;
+                st.Item = null;
                 string query = a.Query;
                 box.AddRow("", a.Display, null, delegate { box.Remember(box.Text); Search(box, st, query); }, null);
                 box.Status("Enter: search TMDB through vMediarr  ·  Add puts it in vMediarr straight away");
@@ -55,21 +52,7 @@ namespace VMediarr
                 return;
             }
 
-            if (st.Timer == null)
-            {
-                Plugin.RefreshNow();
-                st.Timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-                st.Timer.Tick += delegate
-                {
-                    if (Plugin.Poll != null) Plugin.Poll.Want();
-                    RunAction now = RunParser.Parse(box.Text, box.Settings);
-                    if (now.Kind != Kind || now.Query.Length > 0 || !box.IsVisible || box.Held) { st.Timer.Stop(); st.Timer = null; st.Item = null; st.Armed = null; return; }
-                    int keep = box.Selected;
-                    box.Redraw();
-                    box.Select(keep);
-                };
-                st.Timer.Start();
-            }
+            if (box.KeepFresh(Kind, still: delegate (RunAction now) { return !(now.Query.Length > 0 || box.Held); }, tick: delegate { if (Plugin.Poll != null) Plugin.Poll.Want(); }, stopped: delegate { st.Item = null; })) Plugin.RefreshNow();
             if (Plugin.Poll != null) Plugin.Poll.Want();
             VmSnapshot snap = Plugin.Latest;
             if (!snap.Checked) { box.Status("Asking vMediarr…"); return; }
@@ -81,10 +64,10 @@ namespace VMediarr
             {
                 VmRequest q = snap.Requests.FirstOrDefault(x => "r" + x.Id == st.Item);
                 if (q == null || st.Handled.Contains(st.Item)) { st.Item = null; box.Redraw(); return; }
-                box.AddRow("", "Approve", "into vMediarr, searched for", delegate { st.Armed = null; Decide(box, st, q, true); }, null);
-                Armed(box, st, "decline|" + q.Id, "", "Decline", "decline " + q.Title, delegate { Decide(box, st, q, false); });
+                box.AddRow("", "Approve", "into vMediarr, searched for", delegate { Decide(box, st, q, true); }, null);
+                box.AddConfirmRow("decline|" + q.Id, "", "Decline", "decline " + q.Title, delegate { Decide(box, st, q, false); });
                 box.AddRow("", "Open Requests in vMediarr", null, delegate { box.Remember(box.Text); box.Close(); Plugin.Open(Plugin.HomeUrl("/requests")); }, null);
-                box.AddRow("", "Back to the list", null, delegate { st.Item = null; st.Armed = null; box.Redraw(); }, null);
+                box.AddRow("", "Back to the list", null, delegate { st.Item = null; box.Redraw(); }, null);
                 box.Status(q.Title + (q.Year > 0 ? " (" + q.Year + ")" : "") + " · " + (q.IsSeries ? (q.Seasons.Length > 0 ? q.Seasons : "series") : "movie") + (q.By.Length > 0 ? " · asked by " + q.By : "") + (q.Is4k ? " · 4K" : ""));
                 box.Select(0);
                 return;
@@ -96,10 +79,10 @@ namespace VMediarr
                 VmDownload d = snap.Queue.FirstOrDefault(x => "q" + x.Id == st.Item);
                 if (d == null || st.Handled.Contains(st.Item)) { st.Item = null; box.Redraw(); return; }
                 box.AddRow("", "Open in vMediarr", null, delegate { box.Remember(box.Text); box.Close(); Plugin.Open(Plugin.HomeUrl(d.Link)); }, null);
-                Armed(box, st, "remove|" + d.Id, "", "Remove from the queue", "remove " + d.Title, delegate { Remove(box, st, d, false); });
-                Armed(box, st, "block|" + d.Id, "", "Remove, blocklist it and look for another", "blocklist " + d.Title, delegate { Remove(box, st, d, true); });
+                box.AddConfirmRow("remove|" + d.Id, "", "Remove from the queue", "remove " + d.Title, delegate { Remove(box, st, d, false); });
+                box.AddConfirmRow("block|" + d.Id, "", "Remove, blocklist it and look for another", "blocklist " + d.Title, delegate { Remove(box, st, d, true); });
                 if (d.Release.Length > 0) box.AddRow("", "Copy the release name", null, delegate { try { Clipboard.SetText(d.Release); box.Status("Copied ✓"); } catch { } }, null);
-                box.AddRow("", "Back to the list", null, delegate { st.Item = null; st.Armed = null; box.Redraw(); }, null);
+                box.AddRow("", "Back to the list", null, delegate { st.Item = null; box.Redraw(); }, null);
                 box.Status(d.Title + (d.Episodes.Length > 0 ? " " + d.Episodes : "") + " · " + d.State + (d.State == "downloading" ? " " + Math.Round(d.Progress) + "%" : "") + (d.Message.Length > 0 ? " · " + d.Message : ""));
                 box.Select(0);
                 return;
@@ -112,16 +95,16 @@ namespace VMediarr
                 if (n++ >= 6) break;
                 VmRequest q = q0;
                 RunPanel.Row r = box.AddRow(G(q.IsSeries), q.Title + (q.Year > 0 ? "  (" + q.Year + ")" : "") + (q.By.Length > 0 ? "   " + q.By : ""),
-                                            "waiting for approval" + (q.Seasons.Length > 0 ? " · " + q.Seasons : ""), delegate { st.Item = "r" + q.Id; st.Armed = null; box.Redraw(); }, null);
-                Tint(r, StatusColors.Warn);
+                                            "waiting for approval" + (q.Seasons.Length > 0 ? " · " + q.Seasons : ""), delegate { st.Item = "r" + q.Id; box.Redraw(); }, null);
+                r.Tint(StatusColors.Warn);
             }
             foreach (VmDownload d0 in snap.Queue.Where(x => !st.Handled.Contains("q" + x.Id)).OrderBy(x => x.Problem ? 0 : 1))
             {
                 if (n++ >= 9) break;
                 VmDownload d = d0;
                 string tag = d.Problem ? (d.State == "importFailed" ? "couldn't import" : "failed") : d.State == "downloading" ? Math.Round(d.Progress) + "%" + (d.TimeLeft.Length > 0 ? " · " + d.TimeLeft : "") : d.State;
-                RunPanel.Row r = box.AddRow(d.Problem ? "" : "", d.Title + (d.Episodes.Length > 0 ? "  " + d.Episodes : ""), tag, delegate { st.Item = "q" + d.Id; st.Armed = null; box.Redraw(); }, null);
-                Tint(r, d.Problem ? StatusColors.Bad : t.MainAccent);
+                RunPanel.Row r = box.AddRow(d.Problem ? "" : "", d.Title + (d.Episodes.Length > 0 ? "  " + d.Episodes : ""), tag, delegate { st.Item = "q" + d.Id; box.Redraw(); }, null);
+                r.Tint(d.Problem ? StatusColors.Bad : t.MainAccent);
             }
             if (!snap.Full && snap.RequestsWaiting > 0)
                 box.AddRow("", "Open Requests in vMediarr", snap.RequestsWaiting + " waiting", delegate { box.Remember(box.Text); box.Close(); Plugin.Open(Plugin.HomeUrl("/requests")); }, null);
@@ -131,24 +114,6 @@ namespace VMediarr
             string bang = VmSettings.Of(box.Settings).Bang;
             box.Status((done != null ? done + "  ·  " : "") + (n == 0 ? "Nothing waiting or downloading" : "Enter: its actions") + "  ·  !" + bang + " title to search and add  ·  " + Plugin.Summary(snap));
             box.Select(0);
-        }
-
-        /// <summary>A row that asks first: Enter arms it ("Press Enter again: …"), Enter again runs it.</summary>
-        static void Armed(RunPanel box, State st, string key, string glyph, string text, string what, Action run)
-        {
-            bool armed = st.Armed == key;
-            RunPanel.Row r = box.AddRow(glyph, armed ? "Press Enter again: " + what : text, armed ? "confirm" : null, delegate
-            {
-                if (st.Armed != key) { st.Armed = key; int keep = box.Selected; box.Redraw(); box.Select(keep); return; }
-                st.Armed = null;
-                run();
-            }, null);
-            if (armed) r.View.Background = Theme.Faded(box.Theme.MainAccent, 25);
-        }
-
-        static void Tint(RunPanel.Row r, Brush b)
-        {
-            try { ((TextBlock)((Grid)r.View.Child).Children[0]).Foreground = b; } catch { }
         }
 
         static async void Decide(RunPanel box, State st, VmRequest q, bool approve)

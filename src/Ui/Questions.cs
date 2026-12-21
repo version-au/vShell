@@ -74,6 +74,21 @@ namespace vShell.Ui
             Ask(owner, text, title, MessageBoxButton.OK, icon, MessageBoxResult.OK);
         }
 
+        /// <summary>
+        /// A yes / no question from a module (from = what was clicked, or null): asked from its window, and a popup it sits in stays open
+        /// meanwhile. true = Yes.
+        /// </summary>
+        public static bool Confirm(FrameworkElement from, string question, string title)
+        {
+            return PopupWindow.KeepOpen(from, delegate (Window owner) { return YesNo(owner, question, title) == MessageBoxResult.Yes; });
+        }
+
+        /// <summary>A message from a module (from = what was clicked, or null), with its popup kept open meanwhile.</summary>
+        public static void Tell(FrameworkElement from, string text, string title, MessageBoxImage icon = MessageBoxImage.Warning)
+        {
+            PopupWindow.KeepOpen(from, delegate (Window owner) { Tell(owner, text, title, icon); return true; });
+        }
+
         /// <summary>A dialog asked from this window: owned by it - unless it's a widget (then on top of everything, on the widget's monitor, and it takes the keyboard).</summary>
         public static void Own(Window dialog, Window owner)
         {

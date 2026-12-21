@@ -638,29 +638,17 @@ namespace VEncode
 
         static void ShowMenu(ContextMenu m, FrameworkElement target)
         {
-            PopupWindow host = Window.GetWindow(target) as PopupWindow;
-            if (host != null) host.Pinned = true;       // the menu must not close the popup
             MenuOpen = true;
-            m.Closed += delegate
-            {
-                if (host != null) host.Pinned = false;
-                Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Input, new Action(delegate { if (!_asking) MenuOpen = false; }));
-            };
-            m.PlacementTarget = target;
-            m.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
-            m.IsOpen = true;
+            PopupWindow.ShowMenu(m, target, delegate { if (!_asking) MenuOpen = false; });
         }
 
         static bool _asking;
 
         static bool Ask(FrameworkElement target, string question)
         {
-            Window owner = target != null ? Window.GetWindow(target) : null;
-            PopupWindow host = owner as PopupWindow;
-            if (host != null) host.Pinned = true;
             _asking = MenuOpen = true;
-            try { return Questions.YesNo(owner, question, "vEncode") == MessageBoxResult.Yes; }
-            finally { if (host != null) host.Pinned = false; _asking = MenuOpen = false; }
+            try { return Questions.Confirm(target, question, "vEncode"); }
+            finally { _asking = MenuOpen = false; }
         }
     }
 
@@ -669,31 +657,15 @@ namespace VEncode
     {
         sealed class BoxState
         {
-            public DispatcherTimer Timer;
             public string Done;
         }
 
         public static void Rows(RunPanel box, RunAction a)
         {
-            object o;
             BoxState st;
-            if (box.PluginState.TryGetValue("vencode", out o)) st = (BoxState)o;
-            else { st = new BoxState(); box.PluginState["vencode"] = st; }
+            st = box.State<BoxState>("vencode");
             if (Plugin.Poll != null) Plugin.Poll.Want();
-            if (st.Timer == null)
-            {
-                Plugin.RefreshNow();
-                st.Timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-                st.Timer.Tick += delegate
-                {
-                    RunAction now = RunParser.Parse(box.Text, box.Settings);
-                    if (now.Kind != Plugin.Source || !box.IsVisible) { st.Timer.Stop(); st.Timer = null; return; }
-                    int keep = box.Selected;
-                    box.Redraw();
-                    box.Select(keep);
-                };
-                st.Timer.Start();
-            }
+            if (box.KeepFresh(Plugin.Source)) Plugin.RefreshNow();
             if (!VeSettings.Of(box.Settings).Configured) { box.Status("Set up vEncode on the Plugins page in Settings first."); return; }
             VeSnapshot snap = Plugin.Latest;
             if (!snap.Ok) { box.Status(snap.Checked ? "vEncode: " + snap.Error : "Asking vEncode…"); return; }

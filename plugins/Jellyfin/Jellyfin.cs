@@ -119,9 +119,7 @@ namespace vShell.Core
     /// </summary>
     public static class JellyfinClient
     {
-        static HttpClient _http;
-        static string _key = "", _base = "";
-        static bool _ignoreCert;
+        static string _base = "";
 
         public static bool Configured(BarSettings s)
         {
@@ -140,23 +138,16 @@ namespace vShell.Core
         static HttpClient Http(BarSettings s)
         {
             JfSettings c = JfSettings.Of(s);
-            string b = Base(s);
             string k = c.ApiKeyPlain;
-            if (_http == null || b != _base || k != _key || c.IgnoreCert != _ignoreCert)
+            _base = Base(s);
+            // one client, made again when the key changes; a redirect to another server goes without the key (PluginHttp)
+            var headers = new Dictionary<string, string> { { "Accept", "application/json" } };
+            if (k.Length > 0)
             {
-                // redirects followed by vShell: the key header never goes to another host
-                var h = new HttpClient(PluginHttp.Handler(c.IgnoreCert)) { Timeout = TimeSpan.FromSeconds(6) };
-                if (k.Length > 0)
-                {
-                    h.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", "MediaBrowser Token=\"" + k + "\"");
-                    h.DefaultRequestHeaders.TryAddWithoutValidation("X-Emby-Token", k);     // older servers
-                }
-                h.DefaultRequestHeaders.Accept.ParseAdd("application/json");
-                var old = _http;
-                _http = h; _base = b; _key = k; _ignoreCert = c.IgnoreCert;
-                if (old != null) try { old.Dispose(); } catch { }
+                headers["Authorization"] = "MediaBrowser Token=\"" + k + "\"";
+                headers["X-Emby-Token"] = k;     // older servers
             }
-            return _http;
+            return PluginHttp.Client("jellyfin", headers, c.IgnoreCert, 6);
         }
 
         static string Str(JsonElement e, string name)

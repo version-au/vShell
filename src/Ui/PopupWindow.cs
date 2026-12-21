@@ -42,6 +42,37 @@ namespace vShell.Ui
         [PluginApi] public bool IsOpen { get; private set; }
         /// <summary>While true the popup stays open even if it is deactivated (a drag-and-drop started from it is running).</summary>
         [PluginApi] public bool Pinned { get; set; }
+
+        /// <summary>
+        /// Opens a module's menu at the pointer. When target sits in a popup, the popup stays open while the menu is (a click in the menu
+        /// would otherwise close it). closed runs a moment after the menu has gone - after a click in it has done its work.
+        /// </summary>
+        [PluginApi] public static void ShowMenu(ContextMenu menu, FrameworkElement target, Action closed = null)
+        {
+            if (menu == null) return;
+            if (target != null && PresentationSource.FromVisual(target) == null) target = null;      // not on screen (any more): just at the pointer
+            PopupWindow host = target != null ? GetWindow(target) as PopupWindow : null;
+            if (host != null) host.Pinned = true;
+            menu.Closed += delegate
+            {
+                if (host != null) host.Pinned = false;
+                if (closed != null) menu.Dispatcher.BeginInvoke(DispatcherPriority.Input, closed);
+            };
+            menu.PlacementTarget = target;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
+            menu.IsOpen = true;
+        }
+
+        /// <summary>Runs something (a question) with the popup that from sits in kept open; nothing special outside a popup.</summary>
+        internal static T KeepOpen<T>(FrameworkElement from, Func<Window, T> what)
+        {
+            Window owner = from != null ? GetWindow(from) : null;
+            PopupWindow host = owner as PopupWindow;
+            bool was = host != null && host.Pinned;
+            if (host != null) host.Pinned = true;
+            try { return what(owner); }
+            finally { if (host != null) host.Pinned = was; }
+        }
         /// <summary>The background effect: null = the module's / host's (see PopupGlass.ModeFor), "Off", "Blur" or "Acrylic".</summary>
         public string BackdropMode { get; set; }
         /// <summary>0.38.200: a flyout - placed beside this element (a row in another popup: to its right, or its left when there's no

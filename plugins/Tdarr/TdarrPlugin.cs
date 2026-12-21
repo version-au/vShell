@@ -195,31 +195,15 @@ namespace vShell.Ui
         // =================================================================
         sealed class BoxState
         {
-            public System.Windows.Threading.DispatcherTimer Timer;
             public string Done;
         }
 
         static void Rows(RunPanel box, RunAction a)
         {
-            object o;
             BoxState st;
-            if (box.PluginState.TryGetValue("tdarr", out o)) st = (BoxState)o;
-            else { st = new BoxState(); box.PluginState["tdarr"] = st; }
+            st = box.State<BoxState>("tdarr");
             BarSettings S = box.Settings;
-            if (st.Timer == null)
-            {
-                TdarrClient.Poke();
-                st.Timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-                st.Timer.Tick += delegate
-                {
-                    RunAction now = RunParser.Parse(box.Text, box.Settings);
-                    if (now.Kind != "Tdarr" || !box.IsVisible) { st.Timer.Stop(); st.Timer = null; return; }
-                    int keep = box.Selected;
-                    box.Redraw();
-                    box.Select(keep);
-                };
-                st.Timer.Start();
-            }
+            if (box.KeepFresh("Tdarr")) TdarrClient.Poke();
             if (!TdarrClient.Configured(S)) { box.Status("Set up Tdarr on the Plugins page in Settings first."); return; }
             TdarrSnapshot snap = TdarrClient.Latest;
             if (!snap.Ok) { box.Status(snap.Error.Length > 0 ? "Tdarr: " + snap.Error : "Asking Tdarr…"); return; }

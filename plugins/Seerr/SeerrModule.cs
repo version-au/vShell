@@ -59,7 +59,7 @@ namespace vShell.Ui
             bool configured = SeerrClient.Configured(_mgr.Settings);
             SeerrSnapshot s = configured ? SeerrClient.Latest : new SeerrSnapshot();
             SrView v = SrView.Of(_cfg);
-            string key = (configured ? "c" : "n") + "|" + s.Fetched.Ticks + "|" + s.Error + "|" + SeerrList.Version + "|" + SeerrPosters.Version + "|" + v.Tab + "|" + v.Filter + "|" +
+            string key = (configured ? "c" : "n") + "|" + s.Fetched.Ticks + "|" + s.Error + "|" + SeerrList.Version + "|" + PluginImages.Version + "|" + v.Tab + "|" + v.Filter + "|" +
                          string.Join(",", v.TabsShown) + "|" + (DateTime.UtcNow.Ticks / TimeSpan.TicksPerMinute);
             if (!force && key == _shownKey) return;
             _shownKey = key;
@@ -237,7 +237,7 @@ namespace vShell.Ui
         {
             double h = Math.Round(w * 1.5);
             var b = new Border { Width = w, Height = h, CornerRadius = new CornerRadius(Math.Max(3, w / 14)), Background = Theme.Faded(t.Fg, 10), VerticalAlignment = VerticalAlignment.Top };
-            ImageSource img = SeerrPosters.Get(url);
+            ImageSource img = PluginImages.Get(url, 140);
             if (img != null) b.Background = new ImageBrush(img) { Stretch = Stretch.UniformToFill };
             else b.Child = new TextBlock
             {
@@ -549,33 +549,17 @@ namespace vShell.Ui
 
         static void ShowMenu(ContextMenu m, FrameworkElement target)
         {
-            PopupWindow host = Window.GetWindow(target) as PopupWindow;
-            if (host != null) host.Pinned = true;       // the menu must not close the popup
             MenuOpen = true;
-            m.Closed += delegate
-            {
-                if (host != null) host.Pinned = false;
-                Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Input, new Action(delegate { if (!_asking) MenuOpen = false; }));
-            };
-            m.PlacementTarget = target;
-            m.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
-            m.IsOpen = true;
+            PopupWindow.ShowMenu(m, target, delegate { if (!_asking) MenuOpen = false; });
         }
 
         static bool _asking;
 
         static bool Ask(FrameworkElement target, string question)
         {
-            Window owner = target != null ? Window.GetWindow(target) : null;
-            PopupWindow host = owner as PopupWindow;
-            if (host != null) host.Pinned = true;
             _asking = MenuOpen = true;
-            try
-            {
-                MessageBoxResult r = Questions.YesNo(owner, question, "Seerr");
-                return r == MessageBoxResult.Yes;
-            }
-            finally { if (host != null) host.Pinned = false; _asking = MenuOpen = false; }
+            try { return Questions.Confirm(target, question, "Seerr"); }
+            finally { _asking = MenuOpen = false; }
         }
 
         /// <summary>Approve (straight away) or decline (asks first) a pending request.</summary>
@@ -592,7 +576,7 @@ namespace vShell.Ui
             {
                 Waiting.Remove(key);
                 Bump();
-                MessageBox.Show("Seerr: " + err, "Seerr", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Questions.Tell(null, "Seerr: " + err, "Seerr", MessageBoxImage.Warning);
                 return;
             }
             Waiting[key] = new Pending { Text = approve ? "Approved ✓" : "Declined", Until = DateTime.UtcNow.AddSeconds(45), Done = true };
@@ -810,13 +794,13 @@ namespace vShell.Ui
             {
                 Waiting.Remove(key);
                 Bump();
-                MessageBox.Show("Seerr: " + ex.Message, "Seerr", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Questions.Tell(null, "Seerr: " + ex.Message, "Seerr", MessageBoxImage.Warning);
                 return;
             }
             Waiting.Remove(key);
             Bump();
             var open = seasons.FindAll(delegate (SeerrSeason x) { return x.Status < 2; });
-            if (open.Count == 0) { MessageBox.Show("Every season of " + it.Title + " is already requested or available.", "Seerr", MessageBoxButton.OK, MessageBoxImage.Information); return; }
+            if (open.Count == 0) { Questions.Tell(null, "Every season of " + it.Title + " is already requested or available.", "Seerr", MessageBoxImage.Information); return; }
             var m = new ContextMenu();
             m.Items.Add(new MenuItem { Header = "Request " + it.Title, IsEnabled = false });
             m.Items.Add(new Separator());
@@ -858,7 +842,7 @@ namespace vShell.Ui
             {
                 Waiting.Remove(key);
                 Bump();
-                MessageBox.Show("Seerr: " + err, "Seerr", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Questions.Tell(null, "Seerr: " + err, "Seerr", MessageBoxImage.Warning);
                 return;
             }
             it.Status = Math.Max(it.Status, 2);
@@ -868,56 +852,6 @@ namespace vShell.Ui
         }
     }
 
-    /// <summary>Posters (TMDB's small ones), downloaded once and kept for the session.</summary>
-    public static class SeerrPosters
-    {
-        static readonly Dictionary<string, ImageSource> Cache = new Dictionary<string, ImageSource>();
-        static readonly HashSet<string> Loading = new HashSet<string>();
-        static readonly Dictionary<string, DateTime> Failed = new Dictionary<string, DateTime>();     // when each failed: asked for again after a few minutes
-        // the posters come from the internet (TMDB / TVDB): vShell's shared client for them, with its User-Agent
-        static HttpClient Http { get { return PluginHttp.Client("posters"); } }
-        /// <summary>Bumped when a poster arrives (lists rebuild).</summary>
-        public static int Version;
-
-        /// <summary>The poster, or null for now (it is fetched and Version bumps when it is here).</summary>
-        public static ImageSource Get(string url)
-        {
-            if (string.IsNullOrEmpty(url)) return null;
-            lock (Cache)
-            {
-                ImageSource img;
-                if (Cache.TryGetValue(url, out img)) return img;
-                DateTime failed;
-                if (Failed.TryGetValue(url, out failed) && DateTime.UtcNow - failed < TimeSpan.FromMinutes(5)) return null;
-                if (!Loading.Add(url)) return null;
-                if (Cache.Count > 400) Cache.Clear();
-            }
-            Task.Run(async delegate
-            {
-                try
-                {
-                    byte[] data = await Http.GetByteArrayAsync(url).ConfigureAwait(false);
-                    var bmp = new BitmapImage();
-                    using (var ms = new MemoryStream(data))
-                    {
-                        bmp.BeginInit();
-                        bmp.CacheOption = BitmapCacheOption.OnLoad;
-                        bmp.DecodePixelWidth = 140;
-                        bmp.StreamSource = ms;
-                        bmp.EndInit();
-                    }
-                    bmp.Freeze();
-                    lock (Cache) { Cache[url] = bmp; Loading.Remove(url); Failed.Remove(url); }
-                }
-                catch
-                {
-                    lock (Cache) { Failed[url] = DateTime.UtcNow; Loading.Remove(url); }
-                }
-                Interlocked.Increment(ref Version);
-            });
-            return null;
-        }
-    }
 
     /// <summary>
     /// The Seerr poster grid: as many posters across as fit the width it's given, each sized so the rows fill it (between a little
