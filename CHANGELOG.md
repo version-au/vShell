@@ -3,7 +3,7 @@
 Each version's section is copied into `dist\release-notes.md` by `build.cmd` - paste that into the GitHub release.
 Newest first. The heading must start with `## ` and the version number exactly as in `vShell.csproj`.
 
-## 0.38.267 · pre-release
+## 0.38.267 · release
 
 - One module failing no longer stops every other module from updating.
 - Pointing the vDeploy 2.2.1, vPatch 1.3.1, vProxy 1.4.1, vMediarr 1.3.2 or vTrace 2.3.1 plugin at another server starts it afresh: no old notifications, and the new server gets vShell's colours.
