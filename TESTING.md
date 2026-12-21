@@ -13,6 +13,8 @@ Build with build.cmd, run dist\vShell.exe. Your existing settings are migrated: 
 
 ## 0.38.266 - find box in Settings, tests, old terminal settings
 
+Automatic: `dotnet test tests\vShell.Tests` (112: settings clean-up and old settings, backups and recovery, notifications, settings bags, the run box). The find box has no automatic test and has not been run yet - steps 1-12 are its first test.
+
 Find box
 1. Open Settings: under "vShell settings" in the sidebar is a box saying "Find a setting". Ctrl+F puts the cursor in it from any page.
 2. Type "opac": after a short wait the first time (the wait cursor shows while vShell reads its pages) a page "Find" lists every setting with it - each with where it lives under it ("Appearance › Background", "Bars › Bottom · Monitor 1 › Look" …). vshell.log has "Settings find: N settings read from M pages in X ms" - **tell Claude the X** (and any "took … ms to read" lines) so slow pages can be left out.
