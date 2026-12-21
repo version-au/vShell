@@ -1,4 +1,4 @@
-# vShell plugin API 2 (vShell 0.38.266)
+# vShell plugin API 2 (vShell 0.38.267)
 BarInfo (class)
 BarInfo :: Brush Outline { get; }
 BarInfo :: IntPtr Handle { get; }
@@ -390,8 +390,8 @@ PluginHost :: void OnPaletteOpening(Action<BarSettings>)
 PluginHost :: void OnSettings(Action<BarSettings>)
 PluginHost :: void SetUpWhen(Func<BarSettings, bool>)
 PluginHttp (static class)
-PluginHttp :: static HttpClient Client(string, bool?, int?, bool?)
 PluginHttp :: static HttpClient Client(string, IDictionary<string, string>, bool?, int?)
+PluginHttp :: static HttpClient Client(string, bool?, int?, bool?)
 PluginHttp :: static HttpMessageHandler Handler(bool?)
 PluginHttp :: static Task<HttpResponseMessage> GetFollowAsync(HttpClient, string, IDictionary<string, string>?, CancellationToken?)
 PluginHttp :: static Task<string> GetStringAsync(HttpClient, string, IDictionary<string, string>?, CancellationToken?)
