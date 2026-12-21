@@ -284,6 +284,7 @@ Notify :: static NotifyItem Post(string, string, string, string, bool, bool?)
 Notify :: static NotifyLevel KindOf(string)
 Notify :: static readonly Dictionary<string, NotifyLevel> Kinds
 Notify :: static void MarkReadByRef(string)
+Notify :: static void RunsOn(string, string, string[])
 Notify :: static void SameThing(string, string[])
 NotifyAbout (class)
 NotifyAbout :: List<string> All()

@@ -253,6 +253,8 @@ namespace vShell.Core
         public bool NotifySameOnce { get; set; } = true;
         /// <summary>One about the same thing joins the last one within this many minutes (an outage still going is always joined).</summary>
         public int NotifyJoinMinutes { get; set; } = 5;
+        /// <summary>While a machine's outage is going, what runs on it (a plugin says what - Notify.RunsOn) goes under it instead of notifying.</summary>
+        public bool NotifyFoldUnder { get; set; } = true;
         /// <summary>"Back up" closes the outage's entry (green, "was down 4 min") instead of a notification of its own from each app.</summary>
         public bool NotifyBackCloses { get; set; } = true;
         /// <summary>A new outage's card waits this long (seconds); back by then = no card, a line in the history. 0 = straight away.</summary>

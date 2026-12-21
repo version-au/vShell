@@ -148,6 +148,25 @@ namespace VDeploy
                 // what each Docker host and Proxmox node is called and where it is: notifications about them from other apps join up
                 foreach (VdHost h in snap.Hosts) if (h.Name.Length > 0 && h.Address.Length > 0) Notify.SameThing(Source, h.Name, h.Address);
                 foreach (VdNode n in snap.Nodes) if (n.Name.Length > 0 && n.Address.Length > 0) Notify.SameThing(Source, n.Name, n.Address);
+                // and what runs on each: while a host or node is down, its stacks / LXCs / VMs go under its notification
+                foreach (VdHost h in snap.Hosts)
+                {
+                    if (h.Name.Length == 0) continue;
+                    var on = new List<string>();
+                    foreach (VdStack st in h.Stacks)
+                    {
+                        if (st.Name.Length > 0) on.Add(st.Name);
+                        if (st.Title.Length > 0 && st.Title != st.Name) on.Add(st.Title);
+                    }
+                    Notify.RunsOn(Source, h.Name, on.ToArray());
+                }
+                foreach (VdNode n in snap.Nodes)
+                {
+                    if (n.Name.Length == 0) continue;
+                    var on = new List<string>();
+                    foreach (VdGuest g in n.Guests) if (g.Name.Length > 0) on.Add(g.Name);
+                    Notify.RunsOn(Source, n.Name, on.ToArray());
+                }
                 // the first look starts from now (nothing old is replayed). After that only as far as the events that actually came:
                 // a request that failed, or an answer with part of a long backlog, leaves the rest to be asked for again
                 if (_seen == null || snap.LastEvent < _seen.Value) _seen = snap.LastEvent;     // (lower: the server's numbers started again)

@@ -70,6 +70,11 @@ namespace vShell.Core
         /// <summary>Several apps said it (the lines under it show what each said).</summary>
         [System.Text.Json.Serialization.JsonIgnore] public bool Joined { get { return Says != null && Says.Count > 1; } }
 
+        /// <summary>What went down with it because it runs on it (a machine's outage: its stacks, LXCs, sites); null = nothing.</summary>
+        [System.Text.Json.Serialization.JsonInclude] internal List<NotifyUnder> Under { get; set; }
+        /// <summary>Things that run on it went down with it (the lines under it list them).</summary>
+        internal bool Folds { get { return Under != null && Under.Count > 0; } }
+
         /// <summary>Its card shows without the sound (an outage that closed); its card has been shown (a held new outage's hasn't).</summary>
         internal bool Quietly, CardShown;
     }
@@ -94,6 +99,8 @@ namespace vShell.Core
         public static event Action Changed;
         /// <summary>A notification changed quietly (another app joined an outage): its card is updated if it's showing - no new card, no sound.</summary>
         public static event Action<NotifyItem> Updated;
+        /// <summary>A notification went under another one (its machine's outage): a card showing it takes its line away.</summary>
+        public static event Action<NotifyItem> Gone;
         /// <summary>A notification with a Ref was read here (clicked, its card closed, Mark all read): tell where it came from.</summary>
         [PluginApi] public static event Action<NotifyItem> ItemRead;
         /// <summary>Set by the UI: is a full-screen app (game, video) in front.</summary>
@@ -105,7 +112,7 @@ namespace vShell.Core
         internal static void ResetForTests()
         {
             lock (Gate) { _history = null; Held.Clear(); _nextId = 1; if (_saveTimer != null) _saveTimer.Change(Timeout.Infinite, Timeout.Infinite); }
-            _s = null; Show = null; Changed = null; Updated = null; FullScreenNow = null;
+            _s = null; Show = null; Changed = null; Updated = null; Gone = null; FullScreenNow = null;
             NotifyNames.ResetForTests();
         }
 
@@ -279,6 +286,7 @@ namespace vShell.Core
             if (!join || about.State == NotifyState.Other) return Stamp(Post(source, title, detail, url, level), about, names);
 
             DateTime now = DateTime.UtcNow;
+            bool fold = s == null || s.NotifyFoldUnder;
             TimeSpan window = TimeSpan.FromMinutes(s != null ? s.NotifyJoinMinutes : 5);
             var say = new NotifySay { Source = source, Title = title, Detail = detail, Url = url, At = now, State = about.State.ToString() };
             NotifyItem outage = null;
@@ -298,7 +306,7 @@ namespace vShell.Core
                     {
                         Tell(outage, say, names);
                         if (level > outage.Kind) { outage.Level = level.ToString(); outage.Bad = level == NotifyLevel.Alert; }
-                        if (outage.Joined) { outage.Title = outage.Thing + " is down"; outage.Detail = Who(outage) + " · since " + TimeText.Clock(outage.Since.ToLocalTime()); }
+                        Retitle(outage);
                         outage.At = now;
                         _history.Remove(outage);
                         _history.Insert(0, outage);
@@ -306,13 +314,34 @@ namespace vShell.Core
                     SaveSoon(); Fire(Changed); UpdateCard(outage);
                     return outage;
                 }
+                // the machine it runs on is down: a line under that outage - no card of its own, no sound
+                if (fold)
+                {
+                    NotifyItem machine = null;
+                    lock (Gate)
+                    {
+                        machine = MachineDown(names);
+                        if (machine != null)
+                        {
+                            TellUnder(machine, about.Name, names, source, title, detail, url, level.ToString(), now);
+                            Retitle(machine);
+                            machine.At = now;
+                            _history.Remove(machine);
+                            _history.Insert(0, machine);
+                        }
+                    }
+                    if (machine != null) { SaveSoon(); Fire(Changed); UpdateCard(machine); return machine; }
+                }
                 // a new outage
                 var item = new NotifyItem
                 {
                     At = now, Source = source, Title = title, Detail = detail, Url = url, Level = level.ToString(), Bad = level == NotifyLevel.Alert,
                     Thing = about.Name, Names = new List<string>(names), Says = new List<NotifySay> { say }, Open = true, Since = now, Back = DateTime.MinValue
                 };
+                // what runs on it and went down just before it (a site noticed before its machine) goes under it
+                List<NotifyItem> taken = fold ? TakeUnder(item, now) : null;
                 Add(item, s);
+                if (taken != null) foreach (NotifyItem t in taken) { Action<NotifyItem> g = Gone; if (g != null) try { g(t); } catch (Exception ex) { Log.Write("Notification card: " + ex.Message); } }
                 int blip = s != null ? s.NotifyBlipSeconds : 0;
                 if (blip <= 0) ShowOrHold(item, s);
                 else
@@ -321,6 +350,22 @@ namespace vShell.Core
             }
 
             // back up
+            if (outage == null && fold)
+            {
+                // something listed under its machine's outage: its line says it's back - nothing on screen
+                NotifyItem machine = null;
+                lock (Gate)
+                {
+                    NotifyUnder u;
+                    machine = FindUnder(names, now, out u);
+                    if (machine != null)
+                    {
+                        u.Open = false; u.Back = now;
+                        if (!u.Sources.Contains(source)) u.Sources.Add(source);
+                    }
+                }
+                if (machine != null) { SaveSoon(); Fire(Changed); UpdateCard(machine); return machine; }
+            }
             if (outage == null) return Stamp(Post(source, title, detail, url, level), about, names);
             if (!outage.Open)
             {
@@ -350,6 +395,8 @@ namespace vShell.Core
                 _history.Insert(0, outage);
             }
             SaveSoon(); Fire(Changed);
+            // what's under it gets a while to come back with it; anything still down then is an outage of its own
+            if (outage.Folds) Task.Delay(window).ContinueWith(delegate { try { ReleaseUnder(outage); } catch (Exception ex) { Log.Write("Notifications: " + ex.Message); } });
             if (!shown) return outage;                         // a blip: back before its card showed - no card at all
             if (closes) { outage.Quietly = true; string why; if (Quiet(s, out why)) UpdateCard(outage); else ShowNow(outage); }
             else { UpdateCard(outage); Stamp(Post(source, title, detail, url, level), about, names); }
@@ -361,6 +408,124 @@ namespace vShell.Core
 
         /// <summary>A plugin knows these names are one thing (vDeploy: a host and its address) - without a notification.</summary>
         [PluginApi] public static void SameThing(string source, params string[] names) { NotifyNames.Learn(source, names); }
+
+        /// <summary>
+        /// A plugin knows these things run on that machine (Proxmox: a node's LXCs and VMs; vDeploy: a host's stacks) - say it on every
+        /// poll. While the machine has an outage going, a "down" about one of them is a line under it instead of a notification of its own.
+        /// </summary>
+        [PluginApi] public static void RunsOn(string source, string machine, params string[] things) { NotifyNames.RunsOn(source, machine, things); }
+
+        /// <summary>How long before a machine's outage something that runs on it may have gone down and still go under it.</summary>
+        internal static readonly TimeSpan FoldBefore = TimeSpan.FromMinutes(10);
+
+        /// <summary>The outage still going of a machine these names run on (the nearest one); null = none. Inside the lock.</summary>
+        static NotifyItem MachineDown(List<string> names)
+        {
+            foreach (string m in NotifyNames.MachinesOf(names))
+            {
+                var mn = new[] { m };
+                foreach (NotifyItem h in _history)
+                    if (h.Says != null && h.Open && NotifyNames.Same(h.Names, mn)) return h;
+            }
+            return null;
+        }
+
+        /// <summary>One app's word that something under a machine's outage is down: its line (new, or the one already there). Inside the lock.</summary>
+        static void TellUnder(NotifyItem machine, string name, List<string> names, string source, string title, string detail, string url, string level, DateTime at)
+        {
+            if (machine.Under == null) machine.Under = new List<NotifyUnder>();
+            NotifyUnder u = machine.Under.Find(delegate (NotifyUnder x) { return NotifyNames.Same(x.Names, names); });
+            if (u == null)
+            {
+                u = new NotifyUnder { Name = name, Title = title, Detail = detail, Url = url, Level = level, At = at };
+                machine.Under.Add(u);
+            }
+            else if (!u.Open) { u.At = at; u.Title = title; u.Detail = detail; u.Url = url; u.Level = level; }      // down again
+            u.Open = true; u.Back = DateTime.MinValue;
+            if (!u.Sources.Contains(source)) u.Sources.Add(source);
+            foreach (string n in names) if (!u.Names.Contains(n)) u.Names.Add(n);
+        }
+
+        /// <summary>
+        /// A machine's new outage takes the outages still going of what runs on it (started in the last few minutes): they leave the
+        /// history and become its lines. Returns the ones taken (their cards go).
+        /// </summary>
+        static List<NotifyItem> TakeUnder(NotifyItem machine, DateTime now)
+        {
+            var taken = new List<NotifyItem>();
+            lock (Gate)
+            {
+                foreach (NotifyItem h in _history)
+                {
+                    if (h.Says == null || !h.Open || now - h.Since > FoldBefore) continue;
+                    bool on = false;
+                    foreach (string m in NotifyNames.MachinesOf(h.Names)) if (NotifyNames.Same(machine.Names, new[] { m })) { on = true; break; }
+                    if (on) taken.Add(h);
+                }
+                foreach (NotifyItem h in taken)
+                {
+                    _history.Remove(h);
+                    Held.Remove(h);
+                    h.CardShown = true;         // a card that was still waiting never shows
+                    foreach (NotifySay x in h.Says) TellUnder(machine, h.Thing, h.Names ?? new List<string>(), x.Source, x.Title, x.Detail, x.Url, h.Level, h.Since);
+                    if (h.Under != null)
+                        foreach (NotifyUnder u in h.Under)
+                        {
+                            if (machine.Under == null) machine.Under = new List<NotifyUnder>();
+                            machine.Under.Add(u);
+                        }
+                }
+                if (taken.Count > 0) Retitle(machine);
+            }
+            return taken;
+        }
+
+        /// <summary>The outage (going, or over in the last two days) that lists these names under it, and their line. Inside the lock.</summary>
+        static NotifyItem FindUnder(List<string> names, DateTime now, out NotifyUnder under)
+        {
+            under = null;
+            foreach (NotifyItem h in _history)
+            {
+                if (h.Under == null) continue;
+                if (!h.Open && now - h.At > TimeSpan.FromDays(2)) continue;
+                foreach (NotifyUnder u in h.Under)
+                    if (u.Open && NotifyNames.Same(u.Names, names)) { under = u; return h; }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// A machine came back a while ago: what's listed under it and still down is an outage of its own now (a card, as any other).
+        /// </summary>
+        internal static void ReleaseUnder(NotifyItem machine)
+        {
+            var still = new List<NotifyUnder>();
+            lock (Gate)
+            {
+                if (machine.Open || machine.Under == null) return;       // down again: they stay under it
+                foreach (NotifyUnder u in machine.Under) if (u.Open) still.Add(u);
+                foreach (NotifyUnder u in still) machine.Under.Remove(u);
+            }
+            if (still.Count == 0) return;
+            SaveSoon(); Fire(Changed); UpdateCard(machine);
+            foreach (NotifyUnder u in still)
+            {
+                NotifyLevel l;
+                if (!Enum.TryParse(u.Level, out l)) l = NotifyLevel.Alert;
+                string src = u.Sources.Count > 0 ? u.Sources[0] : machine.Source;
+                string detail = "Still down after " + machine.Thing + " came back" + (u.Detail.Length > 0 ? " · " + u.Detail : "");
+                Post(src, u.Title.Length > 0 ? u.Title : u.Name + " is down", detail, u.Url, l, NotifyAbout.Down(u.Name, u.Names.ToArray()));
+            }
+        }
+
+        /// <summary>An outage still going: its title and second line once more than one app, or anything under it, is in it. Inside the lock.</summary>
+        static void Retitle(NotifyItem outage)
+        {
+            int n = outage.Under == null ? 0 : outage.Under.Count;
+            if (n == 0 && !outage.Joined) return;
+            outage.Title = outage.Thing + " is down" + (n > 0 ? " · " + n + (n == 1 ? " thing" : " things") + " with it" : "");
+            outage.Detail = Who(outage) + " · since " + TimeText.Clock(outage.Since.ToLocalTime());
+        }
 
         static NotifyItem Stamp(NotifyItem item, NotifyAbout about, List<string> names)
         {
@@ -384,6 +549,7 @@ namespace vShell.Core
         {
             var l = new List<string>();
             if (item.Says != null) foreach (NotifySay x in item.Says) if (!l.Contains(x.Source)) l.Add(x.Source);
+            if (item.Under != null) foreach (NotifyUnder u in item.Under) foreach (string x in u.Sources) if (!l.Contains(x)) l.Add(x);
             if (l.Count == 0) return item.Source;
             if (l.Count == 1) return l[0];
             return string.Join(", ", l.GetRange(0, l.Count - 1)) + " and " + l[l.Count - 1];

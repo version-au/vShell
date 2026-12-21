@@ -136,6 +136,17 @@ namespace VProxy
             {
                 // each host's names and its app's address: Uptime Kuma's monitor of radarr.example.com joins vProxy's "radarr's app isn't answering"
                 foreach (VxHost h in snap.Hosts) if (h.Name.Length > 0) Notify.SameThing(Source, Names(h));
+                // and the machine each host's app is on: while that machine is down, its sites go under its notification
+                var on = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+                foreach (VxHost h in snap.Hosts)
+                {
+                    string machine = MachineOf(h.Upstream);
+                    if (h.Name.Length == 0 || machine.Length == 0) continue;
+                    List<string> l;
+                    if (!on.TryGetValue(machine, out l)) on[machine] = l = new List<string>();
+                    l.AddRange(Names(h));
+                }
+                foreach (var kv in on) Notify.RunsOn(Source, kv.Key, kv.Value.ToArray());
                 // the first look starts from now (older events aren't replayed); after that only as far as the events that came
                 if (_seen == null || snap.LastEvent < _seen.Value) _seen = snap.LastEvent;
                 else if (events != null)
@@ -192,6 +203,16 @@ namespace VProxy
                 else Notify.Post(Source, e.Title, e.Detail, url, Notify.KindOf(kind), true, null);
             }
             catch (Exception ex) { Log.Write("vProxy: notify failed: " + ex.Message); }
+        }
+
+        /// <summary>"http://192.168.2.42:8490/x" or "192.168.2.42:8490" -> "192.168.2.42" (the machine an app's address is on); "" = can't tell.</summary>
+        static string MachineOf(string upstream)
+        {
+            string s = (upstream ?? "").Trim();
+            if (s.Length == 0) return "";
+            Uri u;
+            if (!s.Contains("://")) s = "http://" + s;
+            return Uri.TryCreate(s, UriKind.Absolute, out u) ? u.Host : "";
         }
 
         /// <summary>A host's names, then its app's address.</summary>

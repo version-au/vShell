@@ -11,9 +11,19 @@ Build with build.cmd, run dist\vShell.exe. Your existing settings are migrated: 
 7. **Temperatures** - CPU/Memory/GPU module -> "Show temperature". NVIDIA GPU works without HWiNFO; CPU/RAM need HWiNFO (see README "HWiNFO and temperatures").
 8. **HWiNFO sensor module** - add "HWiNFO sensor", pick a reading, try Style = Line with a range (e.g. 30 to 95 for a temperature).
 
-## 0.38.266 - find box in Settings, tests, old terminal settings
+## 0.38.266 - what runs on a machine goes under it, find box in Settings, tests, old terminal settings
 
-Automatic: `dotnet test tests\vShell.Tests` (112: settings clean-up and old settings, backups and recovery, notifications, settings bags, the run box). The find box has no automatic test and has not been run yet - steps 1-12 are its first test.
+Automatic: `dotnet test tests\vShell.Tests` (122: settings clean-up and old settings, backups and recovery, notifications - joining and what goes under a machine, settings bags, the run box). The find box and the drawing of the lines under a machine have no automatic test and have not been run yet - the steps below are their first test.
+
+Under its machine (needs the new Proxmox / vDeploy / vProxy plugins - they come with the build; let them poll once after a start)
+A. Stop a test Docker host or Proxmox node that has stacks / guests / sites vShell knows (or wait for a real one). One card: the machine's own notification. As its stacks, LXCs and websites are noticed, no new cards and no sound: the card's title becomes "name is down · 3 things with it", second line "Proxmox, vDeploy and vProxy · since 2:14 PM", and under it the things, grouped under the app that said so (VDEPLOY, VPROXY …), each with a red dot and its time.
+B. A site noticed a minute before its machine (Uptime Kuma is often first): its own card shows; when the machine's notification comes, the site's card line goes away and it is a line under the machine. The history has the machine's entry only.
+C. The bell's list / history: the entry shows the dots of every app; click unfolds the same lines (tooltip "Click: what went down with it"); a line with an address opens it.
+D. A thing comes back while the machine is still down: no card, its line turns green with "back 2:20 PM".
+E. The machine comes back: one green "name is back · down 4 min" as before. Things that come back in the next minutes (Settings › "Join them when they come within"): nothing on screen. One that is still down after that time: its own notification then, second line "Still down after name came back".
+F. An Uptime Kuma monitor on http://<machine's address>:<port> goes under the machine even though no plugin lists it.
+G. Settings › Notifications › The same thing, once › "Put what runs on a machine under it" off: every one notifies by itself, as in 0.38.265. Find box: "runs on" finds the switch.
+H. A plugin built before this build still loads; the new Proxmox / vDeploy / vProxy plugins on vShell 0.38.265 say they need a newer vShell.
 
 Find box
 1. Open Settings: under "vShell settings" in the sidebar is a box saying "Find a setting". Ctrl+F puts the cursor in it from any page.
@@ -37,7 +47,7 @@ Old terminal settings (no change to see)
 15. With vTerm never started on the PC (no %APPDATA%\vTerm\settings.json) and an old settings.json that has "TermConnections": after starting and changing a setting, "TermConnections", "TermProfiles", "TermFont" … are still in settings.json, unchanged. Start vTerm once: it brings them over; after the next vShell start and save they're gone from vShell's settings.json.
 16. Open shell (Proxmox / vDeploy plugin) and the palette's saved connections work as before with vTerm installed.
 
-Tests (for whoever builds): `dotnet test tests\vShell.Tests` - 112 pass. They run in a temp folder, never in %APPDATA%\vShell.
+Tests (for whoever builds): `dotnet test tests\vShell.Tests` - 122 pass. They run in a temp folder, never in %APPDATA%\vShell.
 
 ## 0.38.265 - Win+E for vXplorer
 

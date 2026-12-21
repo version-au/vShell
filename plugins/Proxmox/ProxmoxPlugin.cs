@@ -182,6 +182,14 @@ namespace vShell.Ui
             _prev = now;
             // each node's name and address: other apps' notifications about it join up
             foreach (PveResource x in now.Items) if (x.Type == "node" && x.Name.Length > 0 && x.Ip.Length > 0) Notify.SameThing("Proxmox", x.Name, x.Ip);
+            // and what runs on each node: while the node is down, its LXCs and VMs go under its notification
+            foreach (PveResource n in now.Items)
+            {
+                if (n.Type != "node" || n.Name.Length == 0) continue;
+                var on = new List<string>();
+                foreach (PveResource g in now.Items) if (g.IsGuest && !g.Template && g.Node == n.Name) on.Add(g.Name.Length > 0 ? g.Name : g.Label);
+                Notify.RunsOn("Proxmox", n.Name, on.ToArray());
+            }
             if (prev == null) { foreach (PveResource x in now.Storage(null)) if (c.NotifyStorage > 0 && x.DiskFraction * 100 >= c.NotifyStorage) Full.Add(x.Id); return; }
 
             var before = new Dictionary<string, PveResource>();

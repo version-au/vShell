@@ -5,6 +5,8 @@ Newest first. The heading must start with `## ` and the version number exactly a
 
 ## 0.38.266
 
+- While a machine is down, what runs on it (Docker stacks, LXCs, VMs, websites) goes under its notification ("nuc01 is down · 9 things with it") instead of notifying one by one. Settings › Notifications › The same thing, once.
+- Proxmox, vDeploy 2.2.0 and vProxy 1.4.0 plugins tell vShell what runs on which machine.
 - Settings has a find box (top left, or Ctrl+F): type part of a setting's name and click it in the list to go straight to it.
 - Opening a module's settings from a bar's or widget's page is quicker.
 - Quiet hours typed as just an hour ("22" to "6") work; before, they stopped notifications from showing at all.

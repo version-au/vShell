@@ -62,6 +62,22 @@ namespace vShell.Core
         public string State { get; set; } = "";
     }
 
+    /// <summary>Something that went down with the machine it runs on: a line under the machine's outage (NotifyItem.Under).</summary>
+    public sealed class NotifyUnder
+    {
+        public string Name { get; set; } = "";
+        public List<string> Names { get; set; } = new List<string>();
+        /// <summary>Who said so (the first is the one its line is listed under).</summary>
+        public List<string> Sources { get; set; } = new List<string>();
+        public string Title { get; set; } = "";
+        public string Detail { get; set; } = "";
+        public string Url { get; set; } = "";
+        public string Level { get; set; } = "";
+        public DateTime At { get; set; }              // UTC: when it went down
+        public bool Open { get; set; }
+        public DateTime Back { get; set; }
+    }
+
     /// <summary>
     /// Which names are the same thing. Learned from the plugins (each notification's NotifyAbout, and what a plugin knows - vDeploy's host
     /// and its address), from DNS (a local name - no dots, or .lan / .local / .home.arpa / .internal - and its address; never a public
@@ -324,10 +340,93 @@ namespace vShell.Core
 
         static readonly HashSet<string> Told = new HashSet<string>();
 
+        // ---- what runs on what (Notify.RunsOn): an outage of a machine takes what runs on it under it ----
+
+        sealed class Runs
+        {
+            public string From = "", Machine = "", MachineKey = "";
+            public HashSet<string> Things = new HashSet<string>(StringComparer.Ordinal);
+        }
+
+        static readonly List<Runs> _runs = new List<Runs>();
+
+        /// <summary>
+        /// These things run on that machine, says `from` (a plugin, on every poll: what it said before about the machine is replaced).
+        /// Kept in memory only - the plugins say it again after a start.
+        /// </summary>
+        public static void RunsOn(string from, string machine, IEnumerable<string> things)
+        {
+            string mk = Key(machine);
+            if (mk.Length == 0) return;
+            from = from ?? "";
+            var keys = new HashSet<string>(StringComparer.Ordinal);
+            if (things != null) foreach (string t in things) { string k = Key(t); if (k.Length > 0 && k != mk) keys.Add(k); }
+            lock (Gate)
+            {
+                Runs had = _runs.Find(delegate (Runs r) { return r.From == from && r.MachineKey == mk; });
+                if (keys.Count == 0) { if (had != null) _runs.Remove(had); return; }
+                if (had == null) { had = new Runs { From = from, Machine = machine.Trim(), MachineKey = mk }; _runs.Add(had); }
+                had.Things = keys;
+            }
+        }
+
+        /// <summary>These keys and every other name their things go by.</summary>
+        static HashSet<string> Expand(IEnumerable<string> keys)
+        {
+            var all = new HashSet<string>(StringComparer.Ordinal);
+            Dictionary<string, Thing> idx = Index();
+            foreach (string k in keys)
+            {
+                if (k.Length == 0) continue;
+                all.Add(k);
+                Thing t;
+                if (idx.TryGetValue(k, out t)) foreach (string n in t.Names) { string nk = Key(n); if (nk.Length > 0) all.Add(nk); }
+            }
+            return all;
+        }
+
+        /// <summary>"192.168.2.3:7878" -> "192.168.2.3" (a service's machine); "" when the key has no port, or isn't an address or a local name.</summary>
+        static string HostOfService(string key)
+        {
+            int colon = key.LastIndexOf(':');
+            if (colon <= 0 || colon != key.IndexOf(':')) return "";
+            string host = key.Substring(0, colon);
+            IPAddress ip;
+            return IPAddress.TryParse(host, out ip) || LocalName(host) ? host : "";
+        }
+
+        /// <summary>
+        /// The machines these names run on, nearest first: what the plugins said (RunsOn), an address with a port (a service on that
+        /// machine), and then what those machines run on in turn (a site on an LXC on a node).
+        /// </summary>
+        public static List<string> MachinesOf(IEnumerable<string> names)
+        {
+            var found = new List<string>();
+            if (names == null) return found;
+            lock (Gate)
+            {
+                Load();
+                HashSet<string> level = Expand(names.Select(Key));
+                var seen = new HashSet<string>(level, StringComparer.Ordinal);
+                for (int depth = 0; depth < 3 && level.Count > 0; depth++)
+                {
+                    var next = new List<string>();
+                    foreach (Runs r in _runs)
+                        if (!level.Contains(r.MachineKey) && r.Things.Overlaps(level) && seen.Add(r.MachineKey)) next.Add(r.Machine);
+                    foreach (string k in level) { string host = HostOfService(k); if (host.Length > 0 && seen.Add(host)) next.Add(host); }
+                    if (next.Count == 0) break;
+                    found.AddRange(next);
+                    level = Expand(next.Select(Key));
+                    foreach (string k in level) seen.Add(k);
+                }
+            }
+            return found;
+        }
+
         /// <summary>Tests only: forget everything in memory.</summary>
         internal static void ResetForTests()
         {
-            lock (Gate) { _facts = null; _mine = new List<Fact>(); _index = null; _saved = DateTime.MinValue; }
+            lock (Gate) { _facts = null; _mine = new List<Fact>(); _index = null; _saved = DateTime.MinValue; _runs.Clear(); }
             lock (Looked) Looked.Clear();
             lock (Told) Told.Clear();
         }

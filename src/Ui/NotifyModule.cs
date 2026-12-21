@@ -328,7 +328,7 @@ namespace vShell.Ui
             Grid.SetColumn(glyph, 1);
             g.Children.Add(glyph);
             var info = new StackPanel();
-            bool joined = i.Joined;
+            bool joined = i.Joined || i.Folds;         // more under it: a click unfolds
             bool unfolded = joined && Unfolded.Contains(i.Id);
             TextBlock titleText = T(t, i.TitleShown, NotifyCards.TitleBrush(level, t), 0.92, !i.Read, true);
             if (joined)
@@ -342,9 +342,14 @@ namespace vShell.Ui
             // a joined outage's detail already names its apps
             string sub = joined ? i.Detail : i.Source + (i.Detail.Length > 0 ? " · " + i.Detail : "");
             info.Children.Add(T(t, sub, t.FgDim, 0.78, false, true));
-            if (unfolded) info.Children.Add(NotifyCards.SaysGrid(i, t, Math.Max(7, t.FontSize * 0.78), delegate (NotifySay say)
+            if (unfolded && i.Says != null && (i.Joined || !i.Folds)) info.Children.Add(NotifyCards.SaysGrid(i, t, Math.Max(7, t.FontSize * 0.78), delegate (NotifySay say)
             {
                 NotifyCards.OpenSay(mgr, i, say);
+                if (close != null) close();
+            }));
+            if (unfolded && i.Folds) info.Children.Add(NotifyCards.UnderList(i, t, Math.Max(7, t.FontSize * 0.78), 40, delegate (NotifyUnder u)
+            {
+                NotifyCards.OpenSay(mgr, i, new NotifySay { Url = u.Url });
                 if (close != null) close();
             }));
             ImageSource pic = NotifyCards.Picture(i.Image, 160);
@@ -387,7 +392,7 @@ namespace vShell.Ui
                 Child = g, Padding = new Thickness(3, 3, 4, 3), CornerRadius = new CornerRadius(5), Background = Brushes.Transparent,
                 Cursor = i.Url.Length > 0 || joined ? Cursors.Hand : Cursors.Arrow,
                 ToolTip = joined
-                    ? i.Kind + " · " + TimeText.Full(i.At.ToLocalTime()) + "\nClick: " + (unfolded ? "fold away" : "what each app said") + "\nRight-click: remove"
+                    ? i.Kind + " · " + TimeText.Full(i.At.ToLocalTime()) + "\nClick: " + (unfolded ? "fold away" : i.Folds ? "what went down with it" : "what each app said") + "\nRight-click: remove"
                     : i.Kind + " · " + TimeText.Full(i.At.ToLocalTime()) + (i.Url.Length > 0 && !i.Url.StartsWith("vshell:") ? "\nClick: open " + i.Url : "") + "\nRight-click: remove"
             };
             row.MouseEnter += delegate { row.Background = t.Hover; };

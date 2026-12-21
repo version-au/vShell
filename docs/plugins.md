@@ -247,6 +247,11 @@ public sealed class MyServers : TilesModule
   thing (one entry, its card updated quietly), and your "up" closes it ("nuc01 is back · down 4 min"). Plugins that know which names
   go together (a host and its address) can say so without a notification: `Notify.SameThing(source, "nuc01", "192.168.2.133")` - cheap
   to call on every poll. Without an about, a notification is as before.
+  A plugin that knows what runs on a machine can say that too (vShell 0.38.266): `Notify.RunsOn(source, "nuc01", "arrstack", "adguard",
+  "radarr.example.com")` on every poll (it replaces what you said about that machine before; kept in memory only). While the machine
+  has an outage going, a "down" about one of them is a line under it ("nuc01 is down · 3 things with it") instead of a notification of
+  its own, and its "up" marks the line. Anything still down a few minutes after the machine is back gets its own notification then.
+  An address with a port (`192.168.2.3:7878`) already counts as running on its machine. A plugin calling `RunsOn` needs vShell 0.38.266.
 
 ## Sharing it, and updates
 

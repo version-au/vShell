@@ -319,6 +319,10 @@ namespace vShell.Ui
                      delegate { return S.NotifyJoinMinutes + " minutes"; },
                      delegate (string v) { int n; if (int.TryParse(v.Split(' ')[0], out n)) S.NotifyJoinMinutes = n; },
                      "An outage still going is always joined, however long ago it started; this is for apps that are slow to notice, or late to say it's back.");
+            Check(p, "Put what runs on a machine under it", delegate { return S.NotifyFoldUnder; }, delegate (bool v) { S.NotifyFoldUnder = v; },
+                  "While a machine is down, its Docker stacks, LXCs, VMs and websites going down are lines under its entry (\"nuc01 is down · 9 things with it\") " +
+                  "instead of a notification each. Anything still down a few minutes after the machine is back gets its own notification then. " +
+                  "Proxmox, vDeploy and vProxy tell vShell what runs where.");
             Check(p, "Back up closes it", delegate { return S.NotifyBackCloses; }, delegate (bool v) { S.NotifyBackCloses = v; },
                   "One green \"nuc01 is back · down 4 min\" (marked read, no sound) instead of a \"back up\" from each app. Off: each app's own \"back up\" too.");
             ComboRow(p, "A new outage's card waits", BlipChoices,

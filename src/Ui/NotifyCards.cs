@@ -47,6 +47,15 @@ namespace vShell.Ui
                     if (showing != null) { showing.UpdateLine(item); Relayout(); }
                 }));
             };
+            // an outage went under its machine's: its own line goes (the machine's card lists it)
+            Notify.Gone += delegate (NotifyItem item)
+            {
+                ui.BeginInvoke(new Action(delegate
+                {
+                    NotifyCard showing = Cards.Find(delegate (NotifyCard c) { return c.IsLoaded && c.HasLine(item.Id); });
+                    if (showing != null) { showing.DropLine(item.Id); Relayout(); }
+                }));
+            };
             _tick = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(2) };
             _tick.Tick += delegate
             {
@@ -277,6 +286,52 @@ namespace vShell.Ui
             return g;
         }
 
+        /// <summary>
+        /// What went down with a machine, under the app that said so: a dot, its name, when ("back 2:20 PM" once it answers again).
+        /// max = how many lines at most (then "+ 4 more").
+        /// </summary>
+        public static StackPanel UnderList(NotifyItem item, Theme t, double size, int max, Action<NotifyUnder> click)
+        {
+            var p = new StackPanel { Margin = new Thickness(0, 4, 0, 1) };
+            if (item.Under == null) return p;
+            var groups = new List<string>();
+            foreach (NotifyUnder u in item.Under) { string g = u.Sources.Count > 0 ? u.Sources[0] : ""; if (!groups.Contains(g)) groups.Add(g); }
+            int shown = 0;
+            foreach (string group in groups)
+            {
+                if (shown >= max) break;
+                if (group.Length > 0)
+                    p.Children.Add(new TextBlock { Text = group.ToUpper(), Foreground = t.FgDim, FontFamily = t.Font, FontSize = size * 0.86, FontWeight = FontWeights.SemiBold, Opacity = 0.85, Margin = new Thickness(0, 4, 0, 1) });
+                foreach (NotifyUnder x in item.Under)
+                {
+                    if ((x.Sources.Count > 0 ? x.Sources[0] : "") != group) continue;
+                    if (shown >= max) break;
+                    shown++;
+                    NotifyUnder u = x;
+                    var row = new DockPanel { LastChildFill = true, Background = Brushes.Transparent };
+                    string at = u.Open ? TimeText.Clock(u.At.ToLocalTime()) : "back " + TimeText.Clock(u.Back.ToLocalTime());
+                    var when = new TextBlock { Text = at, Foreground = t.FgDim, FontFamily = t.Font, FontSize = size * 0.92, Margin = new Thickness(8, 0, 0, 0), Opacity = 0.8 };
+                    DockPanel.SetDock(when, Dock.Right);
+                    row.Children.Add(when);
+                    var dot = new System.Windows.Shapes.Ellipse { Width = 6, Height = 6, Fill = u.Open ? StatusColors.Of(NotifyLevel.Alert) : StatusColors.Of(NotifyLevel.Normal), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+                    DockPanel.SetDock(dot, Dock.Left);
+                    row.Children.Add(dot);
+                    string tip = u.Title + (u.Detail.Length > 0 ? " · " + u.Detail : "") + (u.Sources.Count > 1 ? "\n" + string.Join(", ", u.Sources) : "");
+                    row.Children.Add(new TextBlock { Text = u.Name, Foreground = u.Open ? t.Fg : t.FgDim, FontFamily = t.Font, FontSize = size, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = tip });
+                    if (click != null && u.Url.Length > 0)
+                    {
+                        row.Cursor = Cursors.Hand;
+                        row.MouseLeftButtonDown += delegate (object o, MouseButtonEventArgs e) { e.Handled = true; };
+                        row.MouseLeftButtonUp += delegate (object o, MouseButtonEventArgs e) { e.Handled = true; click(u); };
+                    }
+                    p.Children.Add(row);
+                }
+            }
+            if (item.Under.Count > shown)
+                p.Children.Add(new TextBlock { Text = "+ " + (item.Under.Count - shown) + " more", Foreground = t.FgDim, FontFamily = t.Font, FontSize = size * 0.92, Margin = new Thickness(12, 2, 0, 0) });
+            return p;
+        }
+
         /// <summary>Open what one app said (its own page for it).</summary>
         public static void OpenSay(BarManager mgr, NotifyItem item, NotifySay say)
         {
@@ -434,7 +489,7 @@ namespace vShell.Ui
                 Text = item.TitleShown, FontFamily = _t.Font, FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
                 Foreground = NotifyCards.TitleBrush(level, _t)
             };
-            if (item.Joined)
+            if (item.Joined || item.Folds)
             {
                 // several apps said it: a dot each after the title
                 var head = new WrapPanel();
@@ -444,12 +499,15 @@ namespace vShell.Ui
             }
             else text.Children.Add(titleText);
             string detail = item.Detail;
-            if (_source.Length == 0 && item.Source.Length > 0 && !item.Joined) detail = item.Source + (detail.Length > 0 ? " · " + detail : "");
+            if (_source.Length == 0 && item.Source.Length > 0 && !item.Joined && !item.Folds) detail = item.Source + (detail.Length > 0 ? " · " + detail : "");
             if (!string.IsNullOrEmpty(detail))
                 text.Children.Add(new TextBlock { Text = detail, FontFamily = _t.Font, FontSize = 11.5, Foreground = _t.FgDim, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 0) });
             // an outage still going that several apps reported: what each said
             if (item.Joined && item.Open)
                 text.Children.Add(NotifyCards.SaysGrid(item, _t, 11, delegate (NotifySay say) { NotifyCards.OpenSay(_mgr, item, say); }));
+            // a machine's outage: what went down with it
+            if (item.Folds && item.Open)
+                text.Children.Add(NotifyCards.UnderList(item, _t, 11, 8, delegate (NotifyUnder u) { NotifyCards.OpenSay(_mgr, item, new NotifySay { Url = u.Url }); }));
             // a picture (a Protect camera snapshot) under the text
             ImageSource pic = NotifyCards.Picture(item.Image, 280);
             if (pic != null)
@@ -466,6 +524,17 @@ namespace vShell.Ui
                 RemoveLine(line);
             };
             return line;
+        }
+
+        /// <summary>Take a notification's line away (it went under another one).</summary>
+        public void DropLine(long id)
+        {
+            foreach (UIElement el in _lines.Children)
+            {
+                var fe = el as FrameworkElement;
+                var li = fe != null ? fe.Tag as LineInfo : null;
+                if (li != null && li.Id == id) { RemoveLine(fe); return; }
+            }
         }
 
         void RemoveLine(FrameworkElement line)

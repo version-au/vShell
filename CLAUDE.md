@@ -206,7 +206,16 @@ section (`NotifySection`, `KindPick`) + `Notify.Kinds` keys + `NotifyWatch.Hook`
   names only (a public name can be the proxy's shared address), your lines (`NotifySame`); `Key` keeps a port (a service of its own),
   drops scheme / path / 80 / 443; kept in notify-names.json, 30 days. `NotifyApart` = sources never joined. Lists: `NotifyCards.SourceDots`
   / `SaysGrid`; a click on a joined row unfolds it (`NotifyList.Unfolded`). Plugins sending it: Uptime Kuma, vDeploy, Proxmox, vProxy,
-  vPatch, UniFi, PeaNUT. Not yet: folding what runs on a machine under it (vTrace's causes) - mock-up board 4.
+  vPatch, UniFi, PeaNUT.
+- **Under its machine** (0.38.266, V: "plugins say it" - mock-up board 4 of claude.ai/artifact/95bQn89aucEyS6riUv9W8q, without vTrace's
+  cause line): `Notify.RunsOn(source, machine, things)` (plugin API, said on every poll, memory only - `NotifyNames.RunsOn` /
+  `MachinesOf`, nearest first, 3 levels; an address with a port runs on its address without anyone saying so). In `Notify.Post(about)`:
+  a "down" whose machine has an outage going is a `NotifyUnder` line on it (`NotifyItem.Under`, internal + JsonInclude so it isn't a
+  plugin API line; `Retitle` = "x is down · n things with it"); a machine's new outage takes the open outages of what runs on it from
+  the last `FoldBefore` (10 min) - they leave the history, `Notify.Gone` drops their card line; an "up" marks the line; after the
+  machine is back, `ReleaseUnder` (join window later) posts what is still down as its own outage. `NotifyFoldUnder` switches it off.
+  Drawing: `NotifyCards.UnderList` (card: 8 lines, list: unfolded). Plugins saying it: Proxmox (a node's guests), vDeploy 2.2.0 (a
+  host's stacks, a node's guests), vProxy 1.4.0 (a host's names on its upstream's machine). Not done: the vTrace plugin's cause line.
 - **Animated icons above the bar** (0.38.262-263): grown / lifted icons draw in the bar window's transparent room beyond the bar
   (`DockFx.Room`), which other windows can cover. The bar comes back on top when an icon starts moving (`RaiseOverApps`), steps
   behind a full-screen app only when that app's window covers the bar itself (`SetFullScreen` / `CoveredBy`: `Under` = a full-screen
