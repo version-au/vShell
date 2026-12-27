@@ -11,6 +11,16 @@ Build with build.cmd, run dist\vShell.exe. Your existing settings are migrated: 
 7. **Temperatures** - CPU/Memory/GPU module -> "Show temperature". NVIDIA GPU works without HWiNFO; CPU/RAM need HWiNFO (see README "HWiNFO and temperatures").
 8. **HWiNFO sensor module** - add "HWiNFO sensor", pick a reading, try Style = Line with a range (e.g. 30 to 95 for a temperature).
 
+## 0.38.268 - vProxy plugin 1.5.0: the tunnel, and apps being updated
+
+Automatic: none (the plugin has no tests of its own); it compiles against the plugin API. Not tried against a real vProxy 0.1.30 yet.
+
+1. With vProxy 0.1.30 and a Cloudflare Tunnel set up: the vProxy module's popup (and widget) has a line above the hosts, "Cloudflare Tunnel  connected · 4 links" with a green dot and "2 hosts" on the right. Hover: cloudflared's version and the names that go through it. Click: vProxy's Options › Outside access.
+2. Stop the tunnel in vProxy (or break it): the line turns grey "switched off" / red with what's wrong, and with a problem the bar shows a red "Tunnel" and a red dot. While it connects: amber, "connecting…".
+3. Widget › its settings › "The Cloudflare Tunnel (when vProxy has one)" off: the line goes from the widget (the popup keeps it).
+4. No tunnel in vProxy, or a vProxy before 0.1.30: no line, everything as before.
+5. Update a stack in vDeploy whose app is a vProxy host: while it's down the host's row says "updating" in amber (not "not answering" in red), the bar shows no ⚠ for it, and its tooltip says what's being done. Afterwards it's back to its answer time.
+6. A tunnel host's tooltip ends "Answers outside through the Cloudflare Tunnel".
 ## 0.38.267 - a failing module, a changed server, notifications saved on exit
 
 Automatic: `dotnet test tests\vShell.Tests` (145; new: closing writes the notification history and the learned names). The rest below has not been run.

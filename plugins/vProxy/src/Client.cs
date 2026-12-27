@@ -18,6 +18,10 @@ namespace VProxy
     public sealed class VxHost
     {
         public string Id = "", Name = "", Upstream = "", Why = "", From = "", Lost = "";
+        /// <summary>What vDeploy or vPatch is doing to its app right now ("vDeploy: Updating arr on media"; vProxy 0.1.30) - not an outage.</summary>
+        public string Updating = "";
+        /// <summary>It answers outside through the Cloudflare Tunnel (vProxy 0.1.30 says how each outside host is reached).</summary>
+        public bool ByTunnel;
         public List<string> Names = new List<string>();
         public bool On = true, Checked, Answering;
         /// <summary>vProxy tells you when it stops answering (vProxy 0.1.7; off for an app that comes and goes - a PC that sleeps).</summary>
@@ -26,7 +30,9 @@ namespace VProxy
         public DateTime SinceUtc;
 
         /// <summary>Not answering and watched: a problem (an unwatched one that's away isn't).</summary>
-        public bool Down { get { return On && Checked && !Answering && Watch; } }
+        public bool Down { get { return On && Checked && !Answering && Watch && Updating.Length == 0; } }
+        /// <summary>Not answering because it is being updated or restarted on purpose.</summary>
+        public bool BeingUpdated { get { return On && Checked && !Answering && Updating.Length > 0; } }
         public bool Away { get { return On && Checked && !Answering && !Watch; } }
 
         /// <summary>"answering · 9 ms", "not answering", "switched off", "checking…".</summary>
@@ -36,6 +42,7 @@ namespace VProxy
             {
                 if (!On) return "switched off";
                 if (!Checked) return "checking…";
+                if (BeingUpdated) return "being updated - " + Updating;
                 if (!Answering) return "not answering" + (Watch ? "" : " (not watched)") + (Why.Length > 0 ? " - " + Why : "");
                 return "answering · " + Ms + " ms";
             }
@@ -51,6 +58,30 @@ namespace VProxy
         public int DaysLeft { get { return (int)Math.Floor((NotAfterUtc - DateTime.UtcNow).TotalDays); } }
     }
 
+    /// <summary>vProxy's Cloudflare Tunnel (overview "tunnel", vProxy 0.1.30; absent before it or while none is set up).</summary>
+    public sealed class VxTunnel
+    {
+        /// <summary>connected, connecting, off or problem.</summary>
+        public string State = "", Problem = "", Cloudflared = "";
+        public int Links;
+        public List<string> Hosts = new List<string>();
+
+        public bool Bad { get { return State == "problem"; } }
+        public bool Waiting { get { return State == "connecting"; } }
+
+        /// <summary>"connected · 4 links", "connecting…", "switched off", or what's wrong.</summary>
+        public string Text
+        {
+            get
+            {
+                if (State == "connected") return "connected · " + Links + (Links == 1 ? " link" : " links");
+                if (State == "connecting") return "connecting…";
+                if (State == "off") return "switched off";
+                return Problem.Length > 0 ? Problem : "has a problem";
+            }
+        }
+    }
+
     /// <summary>One look at vProxy.</summary>
     public sealed class VxSnapshot
     {
@@ -59,6 +90,8 @@ namespace VProxy
         public bool CaddyAnswering = true;
         public List<VxHost> Hosts = new List<VxHost>();
         public List<VxCert> Certs = new List<VxCert>();
+        /// <summary>null: no tunnel set up (or a vProxy before 0.1.30).</summary>
+        public VxTunnel Tunnel;
         public long LastEvent;
         public DateTime AtUtc;
 
@@ -68,7 +101,7 @@ namespace VProxy
         /// <summary>The certificate that ends first (null: none yet).</summary>
         public VxCert Soonest { get { return Certs.Where(c => c.Has).OrderBy(c => c.NotAfterUtc).FirstOrDefault(); } }
         /// <summary>Something wants a look: a certificate ending within 14 days, a test certificate, one not got, or a host that lost its vDeploy service.</summary>
-        public bool Warn { get { return Lost > 0 || Certs.Any(c => !c.Has || c.Staging || c.DaysLeft < 14); } }
+        public bool Warn { get { return Lost > 0 || Tunnel != null && Tunnel.Waiting || Certs.Any(c => !c.Has || c.Staging || c.DaysLeft < 14); } }
     }
 
     /// <summary>Something vProxy did or saw (/api/v1/events).</summary>
@@ -141,6 +174,12 @@ namespace VProxy
                     snap.CaddyProblem = JsonValue.Str(caddy, "problem");
                     snap.CaddyAnswering = JsonValue.Bool(caddy, "answering", true);
                 }
+                if (r.TryGetProperty("tunnel", out JsonElement tun) && tun.ValueKind == JsonValueKind.Object)
+                {
+                    snap.Tunnel = new VxTunnel { State = JsonValue.Str(tun, "state"), Problem = JsonValue.Str(tun, "problem"), Cloudflared = JsonValue.Str(tun, "cloudflared"), Links = (int)JsonValue.Num(tun, "links") };
+                    if (tun.TryGetProperty("hosts", out JsonElement th) && th.ValueKind == JsonValueKind.Array)
+                        foreach (JsonElement n in th.EnumerateArray()) if (n.ValueKind == JsonValueKind.String) snap.Tunnel.Hosts.Add(n.GetString());
+                }
                 if (r.TryGetProperty("certificates", out JsonElement certs) && certs.ValueKind == JsonValueKind.Array)
                     foreach (JsonElement x in certs.EnumerateArray())
                     {
@@ -158,7 +197,7 @@ namespace VProxy
                         {
                             Id = JsonValue.Str(h, "id"), Upstream = JsonValue.Str(h, "upstream"), Why = JsonValue.Str(h, "why"),
                             From = JsonValue.Str(h, "from"), Lost = JsonValue.Str(h, "lost"), On = JsonValue.Bool(h, "on", true), Watch = JsonValue.Bool(h, "watch", true), Ms = (int)JsonValue.Num(h, "ms"),
-                            SinceUtc = When(h, "since"),
+                            SinceUtc = When(h, "since"), Updating = JsonValue.Str(h, "updating"), ByTunnel = JsonValue.Str(h, "via") == "tunnel",
                         };
                         if (h.TryGetProperty("names", out JsonElement names) && names.ValueKind == JsonValueKind.Array)
                             foreach (JsonElement n in names.EnumerateArray()) if (n.ValueKind == JsonValueKind.String) x.Names.Add(n.GetString());

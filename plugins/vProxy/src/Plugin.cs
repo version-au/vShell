@@ -343,6 +343,9 @@ namespace VProxy
             VxCert soon = s.Soonest;
             if (soon != null) bits.Add("certificate " + soon.DaysLeft + " days" + (soon.Staging ? " (test)" : ""));
             if (s.Lost > 0) bits.Add(s.Lost + " lost in vDeploy");
+            int updating = s.Hosts.Count(h => h.BeingUpdated);
+            if (updating > 0) bits.Add(updating + " being updated");
+            if (s.Tunnel != null && s.Tunnel.State != "off") bits.Add("tunnel " + (s.Tunnel.Bad ? "has a problem" : s.Tunnel.Waiting ? "connecting" : "connected"));
             return string.Join(" · ", bits);
         }
     }

@@ -68,9 +68,9 @@ namespace VProxy
 
         string Sig(VxSnapshot s)
         {
-            var b = new StringBuilder(OnlyNeeding + "|" + Count + "|" + ShowCount + "|" + _cfg.Title + "|" + s.Ok + s.Checked + s.Error + "|" + s.CaddyProblem + "|" + B.Get("ShowUpstream", true));
+            var b = new StringBuilder(OnlyNeeding + "|" + Count + "|" + ShowCount + "|" + _cfg.Title + "|" + s.Ok + s.Checked + s.Error + "|" + s.CaddyProblem + "|" + B.Get("ShowUpstream", true) + "|" + B.Get("Tunnel", true) + (s.Tunnel == null ? "" : s.Tunnel.State + s.Tunnel.Links + s.Tunnel.Problem + s.Tunnel.Hosts.Count));
             foreach (VxCert c in s.Certs) b.Append('|').Append(c.Domain).Append(c.Has).Append(c.Staging).Append(c.DaysLeft);
-            foreach (VxHost h in s.Hosts) b.Append('|').Append(h.Id).Append(h.On).Append(h.Checked).Append(h.Answering).Append(h.Watch).Append(h.Lost).Append(h.Upstream);
+            foreach (VxHost h in s.Hosts) b.Append('|').Append(h.Id).Append(h.On).Append(h.Checked).Append(h.Answering).Append(h.Watch).Append(h.Lost).Append(h.Upstream).Append(h.Updating).Append(h.ByTunnel);
             return b.ToString();
         }
 
@@ -89,6 +89,7 @@ namespace VProxy
         Brush DotOf(VxHost h)
         {
             if (!h.On || !h.Checked || h.Away) return _t.FgDim;
+            if (h.BeingUpdated) return StatusColors.Warn;
             if (!h.Answering) return StatusColors.Bad;
             return h.Lost.Length > 0 ? StatusColors.Warn : (Brush)StatusColors.Good;
         }
@@ -96,7 +97,7 @@ namespace VProxy
         Brush Overall(VxSnapshot s)
         {
             if (!s.Checked) return _t.FgDim;
-            if (!s.Ok || s.Down > 0 || s.CaddyProblem.Length > 0) return StatusColors.Bad;
+            if (!s.Ok || s.Down > 0 || s.CaddyProblem.Length > 0 || s.Tunnel != null && s.Tunnel.Bad) return StatusColors.Bad;
             return s.Warn ? StatusColors.Warn : (Brush)StatusColors.Good;
         }
 
@@ -114,6 +115,7 @@ namespace VProxy
                 if (ShowCount) row.Children.Add(T(" · " + s.Hosts.Count, _t.FgDim, _t.FontSize));
                 if (s.Down > 0) row.Children.Add(T("  ⚠ " + s.Down, StatusColors.Bad, _t.FontSize));
                 if (s.CaddyProblem.Length > 0) row.Children.Add(T("  Caddy", StatusColors.Bad, _t.FontSize));
+                if (s.Tunnel != null && s.Tunnel.Bad) row.Children.Add(T("  Tunnel", StatusColors.Bad, _t.FontSize));
             }
             ToolTip = !s.Ok ? "vProxy: " + (s.Checked ? s.Error : "looking…") : "vProxy: " + Plugin.Summary(s) + "\nClick for the hosts";
             return row;
@@ -153,6 +155,7 @@ namespace VProxy
                     c.Margin = new Thickness(0, 0, 0, 6);
                     root.Children.Add(c);
                 }
+                if (s.Tunnel != null && (popup || B.Get("Tunnel", true))) root.Children.Add(TunnelRow(s.Tunnel, fs));
                 // the ones that need you first, then by name
                 var hosts = s.Hosts.Where(h => !OnlyNeeding || h.Down || h.Lost.Length > 0)
                     .OrderBy(h => h.Down ? 0 : h.Lost.Length > 0 ? 1 : h.On ? 2 : 3).ThenBy(h => h.Name).ToList();
@@ -187,6 +190,30 @@ namespace VProxy
             return root;
         }
 
+        /// <summary>The Cloudflare Tunnel: its dot, how it is and how many hosts go through it. Click = Options › Outside access.</summary>
+        FrameworkElement TunnelRow(VxTunnel t, double fs)
+        {
+            Brush look = t.Bad ? StatusColors.Bad : t.Waiting ? StatusColors.Warn : t.State == "off" ? _t.FgDim : (Brush)StatusColors.Good;
+            var line = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 6), Background = Brushes.Transparent };
+            var count = T(t.Hosts.Count + (t.Hosts.Count == 1 ? " host" : " hosts"), _t.FgDim, fs - 1.5);
+            count.Margin = new Thickness(8, 0, 0, 0);
+            DockPanel.SetDock(count, Dock.Right);
+            line.Children.Add(count);
+            var name = new StackPanel { Orientation = Orientation.Horizontal };
+            name.Children.Add(Dot(look, 7));
+            name.Children.Add(T("Cloudflare Tunnel", _t.Fg, fs));
+            var how = T("  " + t.Text, t.Bad ? StatusColors.Bad : _t.FgDim, fs - 1.5);
+            name.Children.Add(how);
+            line.Children.Add(name);
+            line.ToolTip = "Cloudflare Tunnel: " + t.Text + (t.Cloudflared.Length > 0 ? "\ncloudflared " + t.Cloudflared : "") +
+                           (t.Hosts.Count > 0 ? "\nThrough it: " + string.Join(", ", t.Hosts.Take(12)) + (t.Hosts.Count > 12 ? " and " + (t.Hosts.Count - 12) + " more" : "") : "\nNo host goes through it yet") +
+                           "\nClick: its page in vProxy";
+            line.Cursor = Cursors.Hand;
+            line.MouseLeftButtonDown += delegate (object o, MouseButtonEventArgs e) { e.Handled = true; };
+            line.MouseLeftButtonUp += delegate (object o, MouseButtonEventArgs e) { e.Handled = true; Close(); Plugin.Open(Plugin.HomeUrl("/options/outside")); };
+            return line;
+        }
+
         FrameworkElement Tile(string n, string label, Brush fg, double fs)
         {
             var p = new StackPanel { Margin = new Thickness(12, 0, 0, 0) };
@@ -207,6 +234,7 @@ namespace VProxy
             if (!h.On) state = T("off", _t.FgDim, fs - 1.5);
             else if (!h.Checked) state = T("checking…", _t.FgDim, fs - 1.5);
             else if (h.Away) state = T("away", _t.FgDim, fs - 1.5);
+            else if (h.BeingUpdated) state = T("updating", StatusColors.Warn, fs - 1.5);
             else if (!h.Answering) state = T("not answering", StatusColors.Bad, fs - 1.5);
             else if (h.Lost.Length > 0) state = T("vDeploy moved it", StatusColors.Warn, fs - 1.5);
             else state = T(h.Ms + " ms", _t.FgDim, fs - 1.5);
@@ -218,7 +246,7 @@ namespace VProxy
             name.Children.Add(T(h.Name, h.On ? _t.Fg : _t.FgDim, fs));
             if (popup || _host.IsWidget && B.Get("ShowUpstream", true)) { var up = T("  " + h.Upstream.Replace("http://", ""), _t.FgDim, fs - 2.5); up.Margin = new Thickness(0, 1, 0, 0); name.Children.Add(up); }
             line.Children.Add(name);
-            line.ToolTip = h.Name + " → " + h.Upstream + "\n" + h.StateText + (h.Lost.Length > 0 ? "\n" + h.Lost : "") + (h.From.Length > 0 ? "\nFrom vDeploy: " + h.From : "") +
+            line.ToolTip = h.Name + " → " + h.Upstream + "\n" + h.StateText + (h.ByTunnel ? "\nAnswers outside through the Cloudflare Tunnel" : "") + (h.Lost.Length > 0 ? "\n" + h.Lost : "") + (h.From.Length > 0 ? "\nFrom vDeploy: " + h.From : "") +
                            "\nClick: open it · right-click: its page in vProxy, check now";
             line.Cursor = Cursors.Hand;
             line.MouseLeftButtonDown += delegate (object o, MouseButtonEventArgs e) { e.Handled = true; };
@@ -294,6 +322,7 @@ namespace VProxy
                 p.Check("The heading (answering, not, certificate days)", delegate { return b.Get("Heading", true); }, delegate (bool v) { b.Set("Heading", v); });
                 p.Check("Only hosts that need you (not answering, moved in vDeploy)", delegate { return b.Get("OnlyNeeding", false); }, delegate (bool v) { b.Set("OnlyNeeding", v); });
                 p.Check("Where each one goes", delegate { return b.Get("ShowUpstream", true); }, delegate (bool v) { b.Set("ShowUpstream", v); });
+                p.Check("The Cloudflare Tunnel (when vProxy has one)", delegate { return b.Get("Tunnel", true); }, delegate (bool v) { b.Set("Tunnel", v); });
                 p.Slider("How many", 1, 80, delegate { return b.Get("Count", 12.0); }, delegate (double v) { b.Set("Count", Math.Round(v)); });
                 p.Note("The ones that need you come first. Click a host to open it; right-click for its page in vProxy, or to check every app now.");
             }
