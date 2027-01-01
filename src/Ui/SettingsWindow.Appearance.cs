@@ -157,10 +157,12 @@ namespace vShell.Ui
             LinkRow(p, WidgetGlyph, "Widget style", StyleText(S.WidgetStyleName) + "  ·  " + FollowSummary(ownWidgets, S.Widgets.Count, "widget"), null,
                     delegate { OpenLook("widgetstyle"); });
 
-            Header(p, "Windows and time");
+            Header(p, "Windows, phone and time");
             LinkRow(p, WindowsGlyph, "Match Windows 11 colour to vShell's theme", WindowsSummary(),
                     Switch(delegate { return S.WinMatch; }, delegate (bool v) { S.WinMatch = v; }, delegate { BuildAppearancePage(); }),
                     delegate { OpenLook("windows"); });
+            LinkRow(p, PhoneGlyph, "Your phone", PhoneSummary(), Switch(delegate { return S.PhoneTheme; }, SetPhoneTheme, delegate { BuildAppearancePage(); }),
+                    delegate { OpenLook("phone"); });
             // Build 2: no font choice - everything is Segoe UI (text size is S / M / L per module)
             ComboRow(p, "Times", new[] { "12-hour", "24-hour" },
                      delegate { return S.Use24HourTimes ? "24-hour" : "12-hour"; }, delegate (string v) { S.Use24HourTimes = v == "24-hour"; },
@@ -195,6 +197,7 @@ namespace vShell.Ui
                     BuildWidgetStyleSection(p);
                     break;
                 case "windows": LookWindows(p, back); break;
+                case "phone": LookPhone(p, back); break;
                 default: LookThemes(p, back); break;
             }
         }

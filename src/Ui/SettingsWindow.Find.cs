@@ -175,10 +175,10 @@ namespace vShell.Ui
 
                 read("Appearance", LookGlyph, "Appearance", delegate { Navigate(PgAppearance); });
                 // (Theme, Bar style and Widget style are galleries, not rows: their pages are listed by the Appearance page's own rows)
-                foreach (string part in new[] { "colours", "background", "windows" })
+                foreach (string part in new[] { "colours", "background", "windows", "phone" })
                 {
                     string pt = part;
-                    string name = pt == "colours" ? "Colours" : pt == "background" ? "Background" : "Windows colours";
+                    string name = pt == "colours" ? "Colours" : pt == "background" ? "Background" : pt == "phone" ? "Your phone" : "Windows colours";
                     read("Appearance  ›  " + name, LookGlyph, null, delegate { OpenLook(pt); });
                 }
 

@@ -3,6 +3,10 @@
 Each version's section is copied into `dist\release-notes.md` by `build.cmd` - paste that into the GitHub release.
 Newest first. The heading must start with `## ` and the version number exactly as in `vShell.csproj`.
 
+## 0.38.269
+
+- Your phone can follow vShell's theme: Settings › Appearance › Your phone. Off until you turn it on; for an Android launcher that is on its way.
+
 ## 0.38.268 · release
 
 - vProxy plugin 1.5.0: shows vProxy's Cloudflare Tunnel (connected, how many hosts go through it), and "updating" instead of "not answering" for an app vDeploy or vPatch is working on. Needs vProxy 0.1.30.

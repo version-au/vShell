@@ -970,6 +970,7 @@ namespace vShell.Ui
             HwInfo.Use(Settings.SensorSource, Settings.LhmPort);
             Pills.Configure(Settings);
             PluginManager.Configure(Settings);       // the plugins' integrations (Komodo, Seerr ...)
+            PhoneTheme.Configure(Settings.PhoneTheme ? Secret.Unprotect(Settings.PhoneThemeKey) : "", Settings.PhoneTheme ? SettingsWindow.PhoneThemeJson(Settings) : "");
             NotifyWatch.Configure(Settings);
             NotifyCards.Hook(this);
         }

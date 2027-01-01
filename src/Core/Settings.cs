@@ -269,6 +269,9 @@ namespace vShell.Core
         public int NotifyListenPort { get; set; } = 8765;
         /// <summary>The token a sender must give (stored encrypted).</summary>
         public string NotifyListenToken { get; set; } = "";
+        /// <summary>A paired phone may ask for the theme (PhoneTheme, on the same port), and the key it was paired with (stored encrypted).</summary>
+        public bool PhoneTheme { get; set; }
+        public string PhoneThemeKey { get; set; } = "";
         /// <summary>Match Windows to vShell's theme: light / dark mode and / or the accent colour (your own are put back when it's off).</summary>
         public bool WinMatch { get; set; } = true;
         /// <summary>0.38.12: Match Windows became on by default - turned on once for installs that had it off from before.</summary>
@@ -554,6 +557,7 @@ namespace vShell.Core
             NotifyListenPort = Math.Max(1024, Math.Min(65535, NotifyListenPort));
             if (NotifyListenToken == null) NotifyListenToken = "";
             NotifyListenToken = Secret.Protect(NotifyListenToken);
+            PhoneThemeKey = Secret.Protect(PhoneThemeKey ?? "");
             NotifyCpuTemp = Math.Max(0, Math.Min(120, NotifyCpuTemp));
             NotifyGpuTemp = Math.Max(0, Math.Min(120, NotifyGpuTemp));
             NotifyTempSeconds = Math.Max(0, Math.Min(600, NotifyTempSeconds));

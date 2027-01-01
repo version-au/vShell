@@ -15,7 +15,7 @@ namespace vShell.Core
     /// Notifications sent to vShell: a tiny web server on the chosen port that takes
     ///   POST /notify  {"title": "...", "message": "...", "url": "...", "level": "normal|important|alert"}   ("important": true = level important)
     /// (or GET /notify?title=...&amp;message=...) with "Authorization: Bearer &lt;token&gt;" or ?token=. Home Assistant's rest_command can
-    /// call it from any automation. A plain TcpListener, so it needs no admin rights (Windows asks once whether to let it through the firewall).
+    /// call it from any automation. GET /theme is a paired phone asking for the colours (PhoneTheme). A plain TcpListener, so it needs no admin rights (Windows asks once whether to let it through the firewall).
     /// </summary>
     public static class NotifyListener
     {
@@ -38,8 +38,8 @@ namespace vShell.Core
 
         public static void Configure(BarSettings s)
         {
-            bool on = s != null && s.NotifyListen;
-            string token = on ? Secret.Unprotect(s.NotifyListenToken) : "";
+            bool notify = s != null && s.NotifyListen, phone = s != null && s.PhoneTheme, on = notify || phone;
+            string token = notify ? Secret.Unprotect(s.NotifyListenToken) : "";        // (empty = /notify takes nothing)
             int port = on ? s.NotifyListenPort : 0;
             lock (Gate)
             {
@@ -47,7 +47,7 @@ namespace vShell.Core
                 if (!on && _listener == null) { Problem = ""; return; }
                 Stop();
                 if (!on) return;
-                if (token.Length == 0) { Problem = "No token yet - press New token."; return; }
+                if (token.Length == 0 && !phone) { Problem = "No token yet - press New token."; return; }
                 try
                 {
                     var l = new TcpListener(IPAddress.Any, port);
@@ -57,7 +57,7 @@ namespace vShell.Core
                     CancellationToken ct = _cts.Token;
                     Task.Run(delegate { return Loop(l, ct); });
                     Problem = "";
-                    Log.Write("Notifications: listening on port " + port);
+                    Log.Write("Notifications: listening on port " + port + (notify ? "" : " (for the phone's theme only)"));
                 }
                 catch (Exception ex)
                 {
@@ -213,6 +213,7 @@ namespace vShell.Core
             string tok;
             if (auth.Length == 0 && args.TryGetValue("token", out tok)) auth = tok;
 
+            if (path.TrimEnd('/').Equals("/theme", StringComparison.OrdinalIgnoreCase)) { PhoneTheme.Answer(method, args, out code, out body); return; }
             if (!path.TrimEnd('/').Equals("/notify", StringComparison.OrdinalIgnoreCase)) { code = 404; body = "{\"ok\":false,\"error\":\"use /notify\"}"; return; }
             string want;
             lock (Gate) want = _token;

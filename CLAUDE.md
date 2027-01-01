@@ -225,6 +225,11 @@ section (`NotifySection`, `KindPick`) + `Notify.Kinds` keys + `NotifyWatch.Hook`
   (0.38.264): a module taller than the bar is wrapped in a `Viewbox`, and WPF clips an element to its box whenever rounding / MaxHeight
   leave it a fraction too small - grown launcher icons were cut flat at the Viewbox's top and left. Animated icon modules get
   `LooseViewbox`, `ModuleHost.Loose` and `TaskbarModule.GetLayoutClip` (no layout clip). A new wrapper around a module must do the same.
+- **A phone follows the theme** (0.38.269, V): `PhoneTheme` (Core) answers `GET /theme` on `NotifyListener`'s port, which now listens when
+  either `NotifyListen` or `PhoneTheme` is on (each off = its address refuses). Its own key (`PhoneThemeKey`), never sent: question and
+  answer are signed (HMAC, see the class comment - the Android launcher in `S:\Projects\vLauncher` relies on that format, `v` 1). The JSON is
+  made on the UI thread in `ApplyHa` (`SettingsWindow.PhoneThemeJson`), so a wallpaper change is in it too. Settings › Appearance › Your phone
+  shows the pairing code, drawn by `QrCode` (Core, versions 1 - 10, no package; `VSHELL_TEST_QR` = a folder the tests write codes to).
 - **Win+E for vXplorer** (0.38.265, V): Windows 11's December 2026 update opens File Explorer on Win+E without asking the per-user
   `CLSID\{52205fd8-…}\shell\opennewwindow\command` that vXplorer's "Open folders with vXplorer" writes (the verb itself still works).
   `WinECommand` reads that command (every 2 s on `_slowTimer`, `BarManager.CheckWinE`); while it's set, `WinKeyHook` swallows E with

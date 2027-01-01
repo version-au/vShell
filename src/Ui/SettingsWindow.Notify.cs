@@ -485,7 +485,7 @@ namespace vShell.Ui
             fresh.Margin = new Thickness(6, 0, 0, 0);
             tokenRow.Children.Add(fresh);
             Place(p, Row("Token (senders must give it)", tokenRow, false, "Stored encrypted for your Windows account. Making a new one stops the old one working."));
-            var state = Txt(NotifyListener.Problem.Length > 0 ? NotifyListener.Problem : NotifyListener.Listening ? "Listening on port " + S.NotifyListenPort + "." : "Off.", "vsDim", 12.5, false);
+            var state = Txt(NotifyListener.Problem.Length > 0 ? NotifyListener.Problem : S.NotifyListen && NotifyListener.Listening ? "Listening on port " + S.NotifyListenPort + "." : "Off.", "vsDim", 12.5, false);
             state.TextWrapping = TextWrapping.Wrap;
             Place(p, state);
 

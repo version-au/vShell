@@ -11,6 +11,19 @@ Build with build.cmd, run dist\vShell.exe. Your existing settings are migrated: 
 7. **Temperatures** - CPU/Memory/GPU module -> "Show temperature". NVIDIA GPU works without HWiNFO; CPU/RAM need HWiNFO (see README "HWiNFO and temperatures").
 8. **HWiNFO sensor module** - add "HWiNFO sensor", pick a reading, try Style = Line with a range (e.g. 30 to 95 for a temperature).
 
+## 0.38.269 - your phone can follow the theme
+
+Automatic: `dotnet test tests\vShell.Tests` (159; new: PhoneThemeTests - who gets an answer, the signatures, notifications stay off, the theme's contents, QR sizes). The QR codes were also read back with a separate QR reader. The Settings page itself has not been looked at, and no phone has asked yet (the launcher doesn't do this yet).
+
+1. Settings › Appearance has a row "Your phone" under "Windows, phone and time", switched off: "Off - a paired phone can wear this theme and follow it".
+2. Turn it on. Windows may ask about the firewall once: allow private networks. The row says "On - a paired phone on this network follows this theme".
+3. Click the row, then Show the code: a black and white QR code, with this PC's name and address under it. The address is the one on your home network. Hide the code takes it away.
+4. Scan it with the phone's camera: text starting "vshell://phone-theme?v=1".
+5. Make a new code asks first. After Yes, Show the code gives a different one.
+6. Settings › Notifications › Sent to vShell works as before, on or off, whether the phone is on or off. With only the phone on, that page says "Off.".
+7. In a browser on another PC, http://this-pc:8765/theme says it wants a nonce (400). With the phone switched off and notifications off, nothing answers.
+8. Settings' find box: "phone" finds the row and the page.
+
 ## 0.38.268 - vProxy plugin 1.5.0: the tunnel, and apps being updated
 
 Automatic: none (the plugin has no tests of its own); it compiles against the plugin API. Not tried against a real vProxy 0.1.30 yet.
